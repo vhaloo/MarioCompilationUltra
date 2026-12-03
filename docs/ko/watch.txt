@@ -1,4 +1,4 @@
-Mario Compilation Ultra 0.13.0 · 시계 보기
+Mario Compilation Ultra 0.13.1 · 시계 보기
 
 크라운이나 베젤을 돌려 확대하세요. 메뉴에서는 스크롤하며 터치 +와 -도 사용할 수 있습니다.
 
@@ -20,5 +20,5 @@ Galaxy Watch8 Classic 실기기에서 터치 및 회전 입력 이벤트를 시�
 
 /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 
-adb install -r MarioCompilationUltra-0.13.0-Wear-public.apk
+adb install -r MarioCompilationUltra-0.13.1-Wear-public.apk
 adb push cartridge.sfc /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/

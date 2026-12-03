@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.13.0
+# Mario Compilation Ultra 0.13.1
 
 Локальная коллекция SNES с адаптивным интерфейсом для ПК и экспериментальными расширенными видами. Snes9x эмулирует картриджи, включая Super FX. Проект не заявляет о декомпиляции всех игр.
 
-[Загрузка и запуск с рабочего стола](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.13.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Загрузка и запуск с рабочего стола](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.13.1) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Загрузка и запуск с рабочего стола
 
@@ -87,15 +87,15 @@ sh ./Install-Linux.sh
 
 ## Телефоны и планшеты Android
 
-[Телефоны и планшеты Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.0/MarioCompilationUltra-0.13.0-Android-public.apk)
+[Телефоны и планшеты Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Android-public.apk)
 
 ## Вид на часах
 
-[Вид на часах](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.0/MarioCompilationUltra-0.13.0-Wear-public.apk) · [Настройки с иллюстрациями](SETTINGS.md)
+[Вид на часах](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Wear-public.apk) · [Настройки с иллюстрациями](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.0/MarioCompilationUltra-0.13.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## Управление
 
@@ -119,7 +119,7 @@ View/Back: настройки · LT: перемотка · RT: Select<br>
 
 ## Сохранения и звук
 
-Для каждой игры доступны девять ячеек, автовозобновление, SRAM и ограниченная перемотка. До 96 МиБ хватает примерно на 20–32 секунды. F1–F9 загружают; Shift+F1–F9 сохраняют. Проверяются CRC картриджа, версия ядра и целостность. Сохранения других эмуляторов хранятся отдельно.
+Для каждой игры доступны девять ячеек, автовозобновление, SRAM и ограниченная перемотка. Выберите 24, 96 или 192 МиБ. Таймер показывает, на сколько можно отмотать текущую сцену. F1–F9 загружают; Shift+F1–F9 сохраняют. Проверяются CRC картриджа, версия ядра и целостность. Сохранения других эмуляторов хранятся отдельно.
 
 ## Локальные файлы
 
@@ -167,7 +167,7 @@ View/Back: настройки · LT: перемотка · RT: Select<br>
 
 ![Quest VR / AR](screenshots/6.png)
 
-## Пакеты и проверка · 0.13.0
+## Пакеты и проверка · 0.13.1
 
 На полной карте местность остаётся видимой под движущейся камерой. На сенсорном экране проведите большим пальцем от Y к B, чтобы прыгнуть на бегу. Версии для Mac экспериментальные. Игра на реальных гарнитурах Quest и часах пока не проверена.
 

@@ -1,4 +1,4 @@
-Mario Compilation Ultra 0.13.0 · Uhransicht
+Mario Compilation Ultra 0.13.1 · Uhransicht
 
 Drehe Krone oder Lünette zum Zoomen. Im Menü scrollen sie; Touch-Tasten + und - funktionieren ebenfalls.
 
@@ -20,5 +20,5 @@ Die Tests verwenden Touch- und Drehereignisse auf einer Galaxy Watch8 Classic. T
 
 /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 
-adb install -r MarioCompilationUltra-0.13.0-Wear-public.apk
+adb install -r MarioCompilationUltra-0.13.1-Wear-public.apk
 adb push cartridge.sfc /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/

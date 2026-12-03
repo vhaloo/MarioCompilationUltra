@@ -56,7 +56,7 @@ static const SettingHelp HelpEntries[] = {
     {"Manual quality", HelpPicture::Quality, "Manual quality disables the automatic governor and keeps your chosen detail ceiling. Select Automatic quality to restore adaptation, or Extra smooth for a larger performance reserve."},
     {"Menu stick dead zone", HelpPicture::Controls, "Choose button mapping and stick dead zones. A larger dead zone ignores more small movement. Quick controls add camera shortcuts; normal game actions remain available."},
     {"Minimap", HelpPicture::View, "The locator marks the player; the guide outlines the original camera; the minimap shows its position in the area. A close-up keeps the native screen readable when the map is far away."},
-    {"Mobile orientation", HelpPicture::Display, "Select the window, display or fullscreen behavior. These options change where the picture appears, without changing the loaded level or its saves."},
+    {"Mobile orientation", HelpPicture::Display, "Automatic follows the phone or tablet’s rotation lock. Choose Portrait or Landscape to keep the game in that orientation."},
     {"Mute", HelpPicture::Audio, "Volume and mute control local playback. They do not change game speed or erase saves. Rewind audio is adjusted separately."},
     {"Native camera guide", HelpPicture::View, "The locator marks the player; the guide outlines the original camera; the minimap shows its position in the area. A close-up keeps the native screen readable when the map is far away."},
     {"Notification duration", HelpPicture::Display, "Choose the corner, size, opacity and duration of control reminders. Zero timeout keeps a reminder visible. These overlays do not change the game or its camera."},

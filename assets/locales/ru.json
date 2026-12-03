@@ -24,6 +24,7 @@
   "Arcade table": "Аркадный стол",
   "Aspect ratio": "Пропорции экрана",
   "Auto (fit window)": "Авто (по размеру окна)",
+  "Automatic follows the phone or tablet’s rotation lock. Choose Portrait or Landscape to keep the game in that orientation.": "Автоматический режим учитывает блокировку поворота на телефоне или планшете. Выберите книжную или альбомную ориентацию, чтобы закрепить её в игре.",
   "Automatic quality": "Автоматическое качество",
   "Automatic quality starts at the chosen ceiling, reduces scene sampling and decorative update rates under sustained load, then restores them slowly. Native game pixels, menus and physics are preserved.": "Автоматическое качество начинает с выбранного предела, при длительной нагрузке снижает детализацию и частоту обновления декора, затем медленно восстанавливает их. Исходные пиксели, меню и физика сохраняются.",
   "Automatic resolution": "Автоматическое разрешение",

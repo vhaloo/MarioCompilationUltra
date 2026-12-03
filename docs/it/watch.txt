@@ -1,4 +1,4 @@
-Mario Compilation Ultra 0.13.0 · Vista orologio
+Mario Compilation Ultra 0.13.1 · Vista orologio
 
 Ruota la corona o ghiera per lo zoom. Nei menu scorre il contenuto; funzionano anche + e - tattili.
 
@@ -20,5 +20,5 @@ I test usano eventi di tocco e rotazione su un Galaxy Watch8 Classic. Restano da
 
 /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 
-adb install -r MarioCompilationUltra-0.13.0-Wear-public.apk
+adb install -r MarioCompilationUltra-0.13.1-Wear-public.apk
 adb push cartridge.sfc /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/

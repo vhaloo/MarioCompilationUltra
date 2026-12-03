@@ -1,5 +1,9 @@
 # Releases
 
+## 0.13.1
+
+On phones and tablets, Automatic orientation now respects Android’s rotation lock. Unlock rotation to follow the device, or choose portrait or landscape in the game. All ten manuals explain the available rewind memory settings and the live timer.
+
 ## 0.13.0
 
 Rewind now stores the changes between frames. The on-screen timer shows how far you can go back, including on a round watch. In a 15-second test from a saved level in each of the six games, the smallest memory budget kept every frame.

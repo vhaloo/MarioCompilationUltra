@@ -6,7 +6,7 @@ def topic(key):
     if key in {'Pixel volume','Voxel thickness','Layer spacing','Volume angle','Volume tilt','Rounded voxel shapes'}:return 'Volume'
     k=key.lower()
     exact={'View':'View','Quality':'Quality','Display':'Screen','VR shader':'Shader','Automatic resolution':'Quality',
-        'Reset all settings':'Interface','Reset this section':'Interface',
+        'Reset all settings':'Interface','Reset this section':'Interface','Mobile orientation':'Orientation',
         'Capture current scene':'View','Center volume camera':'Volume',
         'Open advanced settings':'Interface','Use simple settings':'Interface',
         'Save current options':'Interface','Load option profile':'Interface','Screen':'View',

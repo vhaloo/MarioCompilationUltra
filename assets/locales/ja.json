@@ -24,6 +24,7 @@
   "Arcade table": "アーケードテーブル",
   "Aspect ratio": "画面比率",
   "Auto (fit window)": "自動（画面に合わせる）",
+  "Automatic follows the phone or tablet’s rotation lock. Choose Portrait or Landscape to keep the game in that orientation.": "自動ではスマートフォンやタブレットの回転ロックに従います。縦向きか横向きを選ぶとゲームの向きが固定されます。",
   "Automatic quality": "自動画質",
   "Automatic quality starts at the chosen ceiling, reduces scene sampling and decorative update rates under sustained load, then restores them slowly. Native game pixels, menus and physics are preserved.": "自動画質は選択した上限から始め、負荷が続くと描画解像度や装飾の更新頻度を下げ、余裕が戻るとゆっくり回復します。元のゲーム画素、メニュー、物理演算は保ちます。",
   "Automatic resolution": "自動解像度",

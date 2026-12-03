@@ -607,6 +607,22 @@
         "zh": "可选的程序化3D显示：像素变成立体柱，地形、背景和角色位于不同深度层。浮雕较浅，体素较厚。厚度改变深度，角度改变屏幕视角。自动画质会在高负载时降低细节。HUD和原始镜头特写保留原始像素。特殊场景回退到原始画面。这是立体化解释，不会还原看不见的背面。实际设备性能尚未测试。 圆润形状根据角色的透明区域生成阶梯状3D实体；关闭后厚度均匀。倾斜会改变屏幕视角的仰角。原始位置和游戏物理保持不变。 层间距拉开各深度层，同时保持叠放顺序。",
         "ko": "선택 가능한 절차적 3D 표시입니다. 픽셀을 입체 기둥으로 만들고 지형, 배경, 캐릭터를 서로 다른 깊이에 배치합니다. 부조는 얕고 복셀은 더 두껍습니다. 두께는 깊이, 각도는 화면 시점을 바꿉니다. 자동 품질은 부하가 높으면 세부 표현을 줄입니다. HUD와 원본 카메라 확대 화면은 원본 픽셀을 유지합니다. 특수 장면은 원본 화면으로 돌아갑니다. 보이지 않는 뒷면을 복원하는 기능은 아닙니다. 실제 기기 성능은 검증되지 않았습니다. 둥근 형태는 캐릭터의 투명 영역을 바탕으로 계단식 3D 몸체를 만듭니다. 끄면 두께가 균일해집니다. 기울기는 화면 시점의 높이를 바꿉니다. 원래 위치와 게임 물리는 바뀌지 않습니다. 레이어 간격은 순서를 유지하며 깊이 층을 분리합니다."
       }
+    },
+    {
+      "id": "Orientation",
+      "picture": "Display",
+      "text": {
+        "en": "Automatic follows the phone or tablet’s rotation lock. Choose Portrait or Landscape to keep the game in that orientation.",
+        "fr": "Automatique suit le verrouillage de rotation du téléphone ou de la tablette. Choisis Portrait ou Paysage pour garder cette orientation en jeu.",
+        "es": "Automática respeta el bloqueo de rotación del teléfono o la tableta. Elige Vertical u Horizontal para mantener esa orientación al jugar.",
+        "ja": "自動ではスマートフォンやタブレットの回転ロックに従います。縦向きか横向きを選ぶとゲームの向きが固定されます。",
+        "de": "Automatisch berücksichtigt die Drehsperre des Geräts. Mit Hochformat oder Querformat bleibt das Spiel in der gewählten Ausrichtung.",
+        "it": "Automatica rispetta il blocco della rotazione del telefono o del tablet. Scegli Verticale o Orizzontale per mantenere quella direzione di gioco.",
+        "pt": "Automática respeita o bloqueio de rotação do celular ou tablet. Escolha Retrato ou Paisagem para manter o jogo nessa orientação.",
+        "ru": "Автоматический режим учитывает блокировку поворота на телефоне или планшете. Выберите книжную или альбомную ориентацию, чтобы закрепить её в игре.",
+        "zh": "自动模式遵循手机或平板的旋转锁定设置。选择竖屏或横屏即可固定游戏方向。",
+        "ko": "자동은 휴대전화나 태블릿의 화면 회전 잠금 설정을 따릅니다. 세로 또는 가로를 선택하면 게임 화면이 그 방향으로 고정됩니다."
+      }
     }
   ]
 }

@@ -24,6 +24,7 @@
   "Arcade table": "아케이드 테이블",
   "Aspect ratio": "화면 비율",
   "Auto (fit window)": "자동 (창에 맞춤)",
+  "Automatic follows the phone or tablet’s rotation lock. Choose Portrait or Landscape to keep the game in that orientation.": "자동은 휴대전화나 태블릿의 화면 회전 잠금 설정을 따릅니다. 세로 또는 가로를 선택하면 게임 화면이 그 방향으로 고정됩니다.",
   "Automatic quality": "자동 화질",
   "Automatic quality starts at the chosen ceiling, reduces scene sampling and decorative update rates under sustained load, then restores them slowly. Native game pixels, menus and physics are preserved.": "자동 화질은 선택한 상한에서 시작합니다. 부하가 지속되면 장면 샘플링과 장식 갱신 빈도를 낮추고 천천히 복구합니다. 원본 게임 픽셀, 메뉴, 물리는 유지합니다.",
   "Automatic resolution": "자동 해상도",

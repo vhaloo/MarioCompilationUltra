@@ -121,7 +121,9 @@ public final class HandheldActivity extends com.vhaloo.mariocompilationultra.Upd
             if(Build.VERSION.SDK_INT>=30&&mSurface!=null&&mSurface.getHolder().getSurface().isValid())
                 mSurface.getHolder().getSurface().setFrameRate(awake?60:0,Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
             if(!DeviceCapabilities.watch(this)&&!isInMultiWindowMode()) {
-                int wanted=orientation==1?ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:orientation==2?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+                int wanted = ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+                if (orientation == 1) wanted = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+                if (orientation == 2) wanted = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
                 if(getRequestedOrientation()!=wanted)setRequestedOrientation(wanted);
             }
             if(awake)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

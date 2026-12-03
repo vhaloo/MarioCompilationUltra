@@ -24,6 +24,7 @@
   "Arcade table": "街机游戏桌",
   "Aspect ratio": "画面比例",
   "Auto (fit window)": "自动（适合窗口）",
+  "Automatic follows the phone or tablet’s rotation lock. Choose Portrait or Landscape to keep the game in that orientation.": "自动模式遵循手机或平板的旋转锁定设置。选择竖屏或横屏即可固定游戏方向。",
   "Automatic quality": "自动画质",
   "Automatic quality starts at the chosen ceiling, reduces scene sampling and decorative update rates under sustained load, then restores them slowly. Native game pixels, menus and physics are preserved.": "自动画质从所选上限开始，在持续高负载时降低场景采样和装饰更新频率，再缓慢恢复。原生游戏像素、菜单和物理规则保持不变。",
   "Automatic resolution": "自动分辨率",

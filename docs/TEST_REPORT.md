@@ -1,5 +1,9 @@
 # Validation report
 
+## 0.13.1
+
+This patch changes Android’s automatic orientation policy and the localized guides. It uses the same emulation, rewind and terrain implementation as 0.13.0. On a phone or tablet, the orientation check holds the system rotation lock, changes the simulated accelerometer, then unlocks rotation and checks that the same running game changes aspect ratio.
+
 ## 0.13.0
 
 On Windows, the same six saved-level inputs ran for 900 simulation frames in both 0.12.2 and 0.13.0 with a 24 MiB rewind budget. The native image checksums matched across both versions for all six sequences. Every frame that remained in history was rewound and checked against the original display.

@@ -24,6 +24,7 @@
   "Arcade table": "Mesa de arcade",
   "Aspect ratio": "Relación de aspecto",
   "Auto (fit window)": "Auto (ajustar a la ventana)",
+  "Automatic follows the phone or tablet’s rotation lock. Choose Portrait or Landscape to keep the game in that orientation.": "Automática respeta el bloqueo de rotación del teléfono o la tableta. Elige Vertical u Horizontal para mantener esa orientación al jugar.",
   "Automatic quality": "Calidad automática",
   "Automatic quality starts at the chosen ceiling, reduces scene sampling and decorative update rates under sustained load, then restores them slowly. Native game pixels, menus and physics are preserved.": "La calidad automática parte del límite elegido, reduce el muestreo y la frecuencia de efectos decorativos ante carga sostenida y los recupera lentamente. Conserva píxeles nativos, menús y física.",
   "Automatic resolution": "Resolución automática",

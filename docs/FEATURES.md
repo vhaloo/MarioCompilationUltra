@@ -62,11 +62,12 @@ read or migrate another emulator's saves.
 States include a compressed engine snapshot and the exact framebuffer. They
 are bounded, checksummed, tied to cartridge CRC and pinned engine identity,
 and replaced through an atomic file operation. Damaged/wrong states are
-rejected. The rewind deque samples every eight SNES frames, holds at most
-240 states / 96 MiB and therefore retains up to about 32 seconds at NTSC timing.
+rejected. Rewind records every simulation frame. Choose 24, 96 or 192 MiB in
+advanced settings. The timer shows the history actually available, up to two
+minutes depending on the game, scene and memory setting.
 Loading a state clears future rewind history and queued audio.
 
-Volume/mute, pause on focus loss, stick dead zone, English/French language,
+Volume/mute, pause on focus loss, stick dead zone, ten interface languages,
 interface size, high contrast, save overwrite/load/game-switch confirmations
 and renderer fallback are provided. Opening the menu pauses simulation and
 clears audio. Returning from it suppresses held confirm buttons until release.
