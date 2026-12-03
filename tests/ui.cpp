@@ -447,6 +447,15 @@ int main() {
             step();
             check(!mobile.core.buttons[0] && fs::exists(mobile.core.statePath(0)),
                   "Backgrounding releases touch input and saves the resume slot");
+            auto checkpointPath = mobile.core.statePath(0);
+            fs::last_write_time(checkpointPath, fs::last_write_time(checkpointPath) -
+                                                    std::chrono::hours(2));
+            auto savedTime = fs::last_write_time(checkpointPath);
+            background.type = SDL_APP_DIDENTERBACKGROUND;
+            SDL_PushEvent(&background);
+            step();
+            check(fs::last_write_time(checkpointPath) == savedTime,
+                  "The second Android suspend notification reuses the completed checkpoint");
             auto backgroundFrame = mobile.core.frame;
             mobile.settings.pauseFocus = false;
             mobile.tick();

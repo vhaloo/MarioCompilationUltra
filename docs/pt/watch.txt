@@ -1,4 +1,4 @@
-Mario Compilation Ultra 0.12.2 · Vista do relógio
+Mario Compilation Ultra 0.13.0 · Vista do relógio
 
 Gire a coroa ou aro para o zoom. Nos menus, ele rola o conteúdo; os botões + e - também funcionam.
 
@@ -20,5 +20,5 @@ Os testes usam eventos de toque e rotação em um Galaxy Watch8 Classic. O confo
 
 /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 
-adb install -r MarioCompilationUltra-0.12.2-Wear-public.apk
+adb install -r MarioCompilationUltra-0.13.0-Wear-public.apk
 adb push cartridge.sfc /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/

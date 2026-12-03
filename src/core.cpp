@@ -9,6 +9,21 @@
 #include <zlib.h>
 #include <lz4.h>
 namespace mcu {
+namespace {
+// Process independent blocks without assuming either snapshot is aligned.
+void xorCheckpoint(uint8_t *dst, const uint8_t *src, size_t bytes) {
+    size_t i = 0;
+    for (; i + sizeof(uint64_t) <= bytes; i += sizeof(uint64_t)) {
+        uint64_t a, b;
+        std::memcpy(&a, dst + i, sizeof(a));
+        std::memcpy(&b, src + i, sizeof(b));
+        a ^= b;
+        std::memcpy(dst + i, &a, sizeof(a));
+    }
+    for (; i < bytes; ++i)
+        dst[i] ^= src[i];
+}
+} // namespace
 Core *Core::active = nullptr;
 bool Core::environment(unsigned cmd, void *d) {
     auto &a = *active;
@@ -222,6 +237,9 @@ bool Core::loadBytes(Cartridge c, const std::string &id) {
     sampleRate = av.timing.sample_rate;
     retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
     retro_set_controller_port_device(1, RETRO_DEVICE_JOYPAD);
+    // The pinned core measures its fixed cartridge layout by running a whole
+    // serialization pass. The size stays valid until the next cartridge load.
+    engineStateBytes = retro_serialize_size();
     if (device) {
         SDL_CloseAudioDevice(device);
         device = 0;
@@ -269,8 +287,7 @@ void Core::unload() {
     }
     retro_unload_game();
     loaded = false;
-    history.clear();
-    historyBytes = 0;
+    clearHistory();
     buttons[0] = buttons[1] = 0;
     clearAudio();
 }
@@ -281,31 +298,18 @@ void Core::tick() {
         clearAudio();
         reverseDirection = false;
     }
-    RewindFrame previous;
-    if (settings.rewind)
-        previous.state = state(true);
+    unsigned previousWidth = width, previousHeight = height;
+    bool captured = settings.rewind && captureRaw(engineStateBytes);
     frameAudio.clear();
     recordingAudio = settings.rewind;
     retro_run();
     recordingAudio = false;
     ++frame;
     mcuObserveMemory(snapshot);
-    if (!previous.state.empty()) {
-        previous.pcm = frameAudio;
-        historyBytes += previous.state.capacity() + previous.pcm.capacity() * sizeof(int16_t) +
-                        sizeof(RewindFrame);
-        history.push_back(std::move(previous));
-        const size_t budgets[]{24, 96, 192};
-        size_t budget = budgets[std::clamp(settings.rewindMemory, 0, 2)] * 1024 * 1024;
-        while (!history.empty() && (history.size() > size_t(fps * 120) || historyBytes > budget)) {
-            historyBytes -= history.front().state.capacity() +
-                            history.front().pcm.capacity() * sizeof(int16_t) + sizeof(RewindFrame);
-            history.pop_front();
-        }
-    } else if (!settings.rewind && !history.empty()) {
-        history.clear();
-        historyBytes = 0;
-    }
+    if (captured)
+        appendHistory(previousWidth, previousHeight);
+    else if (!history.empty())
+        clearHistory();
     if (frame % 1800 == 0) {
         try {
             saveSram();
@@ -318,8 +322,7 @@ void Core::reset() {
     if (loaded) {
         retro_reset();
         frame = 0;
-        history.clear();
-        historyBytes = 0;
+        clearHistory();
         clearAudio();
     }
 }
@@ -327,17 +330,63 @@ void Core::clearAudio() {
     if (device)
         SDL_ClearQueuedAudio(device);
 }
-std::vector<uint8_t> Core::state(bool fastRewind) const {
-    if (!loaded)
-        return {};
-    size_t engineSize = retro_serialize_size();
+bool Core::captureRaw(size_t engineSize) const {
+    if (!engineSize)
+        return false;
     auto &raw = stateScratch;
     size_t presentationOffset = engineSize + native.size() * sizeof(uint32_t);
     raw.resize(presentationOffset + PresentationBytes);
     if (!retro_serialize(raw.data(), engineSize))
-        return {};
+        return false;
     std::memcpy(raw.data() + engineSize, native.data(), native.size() * sizeof(uint32_t));
     writePresentation(raw.data() + presentationOffset, snapshot, frame);
+    return true;
+}
+void Core::clearHistory() {
+    history.clear();
+    historyBytes = 0;
+    std::vector<uint8_t>().swap(rewindHead);
+}
+void Core::appendHistory(unsigned w, unsigned h) {
+    RewindFrame entry{{}, {}, w, h, stateScratch.size()};
+    if (!history.empty()) {
+        // The newest checkpoint is always directly playable. Each entry carries
+        // only what is needed to reconstruct its predecessor, so evicting the
+        // oldest entry never invalidates the rest of the chain.
+        if (rewindHead.size() == stateScratch.size())
+            xorCheckpoint(rewindHead.data(), stateScratch.data(), rewindHead.size());
+        // A resolution change can change the length. In that case the previous
+        // raw checkpoint is stored in full and both dimensions travel with it.
+        int limit = LZ4_compressBound(int(rewindHead.size()));
+        packedScratch.resize(limit);
+        int used = LZ4_compress_fast(reinterpret_cast<const char *>(rewindHead.data()),
+                                     reinterpret_cast<char *>(packedScratch.data()),
+                                     int(rewindHead.size()), limit, 3);
+        if (used > 0)
+            entry.previous.assign(packedScratch.begin(), packedScratch.begin() + used);
+        else
+            clearHistory();
+    }
+    rewindHead.swap(stateScratch);
+    entry.pcm.swap(frameAudio);
+    historyBytes += entry.bytes();
+    history.push_back(std::move(entry));
+    const size_t budgets[]{24, 96, 192};
+    size_t budget = budgets[std::clamp(settings.rewindMemory, 0, 2)] * 1024 * 1024;
+    while (!history.empty() && (history.size() > size_t(fps * 120) || rewindBytes() > budget)) {
+        historyBytes -= history.front().bytes();
+        history.pop_front();
+    }
+    if (history.empty())
+        clearHistory();
+}
+std::vector<uint8_t> Core::state(bool fastRewind) const {
+    if (!loaded)
+        return {};
+    size_t engineSize = engineStateBytes;
+    if (!captureRaw(engineSize))
+        return {};
+    const auto &raw = stateScratch;
     uLongf packedSize =
         fastRewind ? LZ4_compressBound(int(raw.size())) : compressBound(uLong(raw.size()));
     auto &b = packedScratch;
@@ -363,9 +412,7 @@ std::vector<uint8_t> Core::state(bool fastRewind) const {
     } else if (compress2(b.data() + 32, &packedSize, raw.data(), uLong(raw.size()), Z_BEST_SPEED) !=
                Z_OK)
         return {};
-    // A resized vector keeps its worst-case capacity. Retaining that allocation
-    // in every history entry would turn a nominal 24 MiB budget into hundreds
-    // of MiB. Reuse the large staging area, then store only the packed bytes.
+    // Return an independent save while retaining the compression buffer for reuse.
     return std::vector<uint8_t>(b.begin(), b.begin() + 32 + packedSize);
 }
 bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
@@ -377,11 +424,12 @@ bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
         return false;
     size_t engineSize = u32(b, 8), count = u32(b, 12), w = u32(b, 16), h = u32(b, 20),
            bytes = u32(b, 24);
-    if (engineSize != retro_serialize_size() || w > 1024 || h > 1024 || count != w * h || !w ||
-        !h || bytes != engineSize + count * 4 + (current ? PresentationBytes : 0) ||
-        bytes > 4 * 1024 * 1024)
+    if (!engineStateBytes || engineSize != engineStateBytes || w > 1024 || h > 1024 ||
+        count != w * h || !w || !h ||
+        bytes != engineSize + count * 4 + (current ? PresentationBytes : 0) || bytes > 4 * 1024 * 1024)
         return false;
-    std::vector<uint8_t> raw(bytes);
+    auto &raw = stateScratch;
+    raw.resize(bytes);
     uLongf size = uLongf(bytes);
     if (fastRewind) {
         int decoded = LZ4_decompress_safe(reinterpret_cast<const char *>(b.data() + 32),
@@ -394,11 +442,21 @@ bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
         return false;
     if (crc(raw) != u32(b, 28))
         return false;
-    std::unique_ptr<McuPresentation> display;
+    if (!restoreRaw(raw, engineSize, unsigned(w), unsigned(h), current, flushAudio))
+        return false;
+    clearHistory();
+    return true;
+}
+bool Core::restoreRaw(const std::vector<uint8_t> &raw, size_t engineSize, unsigned w, unsigned h,
+                      bool hasPresentation, bool flushAudio) {
+    size_t count = size_t(w) * h;
+    if (raw.size() != engineSize + count * sizeof(uint32_t) + (hasPresentation ? PresentationBytes : 0))
+        return false;
     uint64_t restoredFrame = frame;
-    if (current) {
-        display = std::make_unique<McuPresentation>();
-        if (!readPresentation(raw.data() + engineSize + count * 4, PresentationBytes, *display,
+    if (hasPresentation) {
+        if (!restoreDisplay)
+            restoreDisplay = std::make_unique<McuPresentation>();
+        if (!readPresentation(raw.data() + engineSize + count * 4, PresentationBytes, *restoreDisplay,
                               restoredFrame))
             return false;
     }
@@ -410,8 +468,8 @@ bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
     std::memcpy(native.data(), raw.data() + engineSize, count * 4);
     if (flushAudio)
         clearAudio();
-    if (display) {
-        static_cast<McuPresentation &>(snapshot) = *display;
+    if (hasPresentation) {
+        static_cast<McuPresentation &>(snapshot) = *restoreDisplay;
         mcuObserveMemory(snapshot);
         frame = restoredFrame;
     } else
@@ -462,8 +520,6 @@ bool Core::loadState(int n) {
         std::vector<uint8_t> raw(b.begin() + 32, b.end());
         if (crc(raw) != u32(b, 24) || !restore(raw))
             throw std::runtime_error("Save state integrity check failed");
-        history.clear();
-        historyBytes = 0;
         status = "State restored";
         return true;
     } catch (const std::exception &e) {
@@ -489,12 +545,28 @@ bool Core::rewind() {
     }
     if (history.empty())
         return false;
+    const auto &latest = history.back();
+    if (!restoreRaw(rewindHead, engineStateBytes, latest.width, latest.height, true, false)) {
+        clearHistory();
+        return false;
+    }
     auto entry = std::move(history.back());
     history.pop_back();
-    historyBytes -=
-        entry.state.capacity() + entry.pcm.capacity() * sizeof(int16_t) + sizeof(RewindFrame);
-    if (!restore(entry.state, false))
-        return false;
+    historyBytes -= entry.bytes();
+    if (history.empty()) {
+        clearHistory();
+    } else {
+        stateScratch.resize(history.back().rawBytes);
+        int size = LZ4_decompress_safe(reinterpret_cast<const char *>(entry.previous.data()),
+                                       reinterpret_cast<char *>(stateScratch.data()),
+                                       int(entry.previous.size()), int(stateScratch.size()));
+        if (size == int(stateScratch.size())) {
+            if (rewindHead.size() == stateScratch.size())
+                xorCheckpoint(stateScratch.data(), rewindHead.data(), stateScratch.size());
+            rewindHead.swap(stateScratch);
+        } else
+            clearHistory();
+    }
     if (device && !headless && !settings.mute && settings.rewindAudio && !entry.pcm.empty()) {
         auto reversed = reverseStereo(entry.pcm);
         for (auto &sample : reversed)

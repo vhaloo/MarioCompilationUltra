@@ -194,18 +194,16 @@ void World::copyQuadrant(const McuVideo &s, int bg, uint16_t a, uint32_t *dst) c
             std::copy_n(row, 8, dst + y * 16);
     }
 }
-uint32_t World::bgPixel(const McuVideo &s, int bg, int x, int y, bool prepared, bool *high) const {
+static uint16_t bgAttribute(const McuVideo &s, int bg, int x, int y) {
     auto &l = s.layers[bg];
     int tileSize = l.tile16 ? 16 : 8;
     int columns = (l.size & 1) ? 64 : 32, rows = (l.size & 2) ? 64 : 32;
-    x = wrap(x, columns * tileSize);
-    y = wrap(y, rows * tileSize);
+    x = int(unsigned(x) & (columns * tileSize - 1));
+    y = int(unsigned(y) & (rows * tileSize - 1));
     int tx = x / tileSize, ty = y / tileSize;
     int screen = (ty / 32) * ((l.size & 1) ? 2 : 1) + tx / 32;
     int p = (l.map + screen * 2048 + ((ty & 31) * 32 + (tx & 31)) * 2) & 65535;
     uint16_t a = s.vram[p] | s.vram[(p + 1) & 65535] << 8;
-    if (high)
-        *high = (a & 0x2000) != 0;
     if (tileSize == 16) {
         int dx = (x & 8) ? 1 : 0, dy = (y & 8) ? 1 : 0;
         if (a & 0x4000)
@@ -215,7 +213,28 @@ uint32_t World::bgPixel(const McuVideo &s, int bg, int x, int y, bool prepared, 
         int t = ((a & 1023) + dx + dy * 16) & 1023;
         a = (a & 0xfc00) | t;
     }
+    return a;
+}
+uint32_t World::bgPixel(const McuVideo &s, int bg, int x, int y, bool prepared, bool *high) const {
+    uint16_t a = bgAttribute(s, bg, x, y);
+    if (high)
+        *high = (a & 0x2000) != 0;
     return prepared ? preparedTilePixel(s, bg, a, x, y) : tilePixel(s, bg, a, x, y);
+}
+void World::copyBgRow(const McuVideo &s, int bg, int x, int y, uint32_t *dst, int length) const {
+    while (length > 0) {
+        uint16_t a = bgAttribute(s, bg, x, y);
+        int start = x & 7, count = std::min(8 - start, length);
+        const auto &pixels = preparedTile(s, bg, a);
+        auto row = pixels.data() + ((a & 0x8000) ? 7 - (y & 7) : (y & 7)) * 8;
+        if (a & 0x4000)
+            std::reverse_copy(row + 8 - start - count, row + 8 - start, dst);
+        else
+            std::copy_n(row + start, count, dst);
+        dst += count;
+        x += count;
+        length -= count;
+    }
 }
 uint32_t World::volumeLayer(const Core &c, int bg, int x, int y, bool &high) const {
     high = false;
@@ -250,7 +269,7 @@ uint32_t World::volumeTerrain(const Core &c, int layer, int x, int y, bool &high
         return 0;
     std::array<uint16_t, 4> a{};
     if (complete.attributes(c, id, a))
-        high = (a[((sx & 8) ? 2 : 0) + ((sy & 8) ? 1 : 0)] & 0x2000) != 0;
+        high = (a[((sy & 8) ? 2 : 0) + ((sx & 8) ? 1 : 0)] & 0x2000) != 0;
     const auto *p = completeBlock(c, id);
     return p ? (*p)[(sy & 15) * 16 + (sx & 15)] : 0;
 }
@@ -276,7 +295,7 @@ uint32_t World::backdrop(const Core &c, const Scene &s, int x, int y) const {
     return out;
 }
 uint32_t World::terrain(const Core &c, const Scene &s, int x, int y) const {
-    if (s.fullMap && s.kind == 4 && wholeLevel && complete.ready) {
+    if (s.fullMap && s.kind == 4 && complete.ready) {
         int first = complete.cell(c, x, y);
         int second = complete.secondary ? complete.secondaryCell(x, y) : -1;
         int sx = x - complete.secondaryX, sy = y - complete.secondaryY;
@@ -306,25 +325,6 @@ uint32_t World::terrain(const Core &c, const Scene &s, int x, int y) const {
     }
     if (x < 0 || y < 0 || x >= s.width || y >= s.height)
         return 0;
-    if (s.fullMap && s.kind == 4) {
-        auto &r = c.snapshot.ram;
-        int idx = s.vertical
-                      ? (y / 256) * 512 + (x / 256) * 256 + ((y / 16) & 15) * 16 + ((x / 16) & 15)
-                      : (x / 256) * 432 + (y / 16) * 16 + ((x / 16) & 15);
-        if (idx < 0 || idx >= 0x3600)
-            return 0;
-        // World's arrays move by 256 bytes in All-Stars + World. Using the
-        // standalone addresses lifts its terrain by sixteen complete tile rows.
-        int base = c.cart.family == Family::AllStarsWorld ? 0xc700 : 0xc800;
-        int t = r[base + idx] | r[base + 0x10000 + idx] << 8;
-        if (t >= 512 || t >= int(blockPixels.size()))
-            return 0;
-        if (t >= 0x133 && t <= 0x13a)
-            t = 512 + (((s.vertical ? y : x) / 256) & 3) * 8 + t - 0x133;
-        if (t >= int(blockPixels.size()))
-            return 0;
-        return blockPixels[t][(y & 15) * 16 + (x & 15)];
-    }
     if (s.fullMap && complete.ready) {
         auto *block = completeBlock(c, complete.cell(c, x, y));
         return block ? (*block)[(y & 15) * 16 + (x & 15)] : 0;
@@ -351,9 +351,10 @@ const std::array<uint32_t, 256> *World::completeBlock(const Core &c, int id) con
     return &completeBlocks[index];
 }
 void World::remember(const Core &c, const Scene &s) {
-    if (!s.valid || lastFrame == c.imageVersion)
+    if (!s.valid || (lastFrame == c.imageVersion && lastFullMap == s.fullMap))
         return;
     lastFrame = c.imageVersion;
+    lastFullMap = s.fullMap;
     if (s.stage != lastStage || s.kind != lastKind ||
         (!s.fullMap && (std::abs(s.cameraX - previousCameraX) > 512 ||
                         std::abs(s.cameraY - previousCameraY) > 448))) {
@@ -385,14 +386,12 @@ void World::remember(const Core &c, const Scene &s) {
          ty++)
         for (int tx = (s.cameraX + 8) / 8; tx < (s.cameraX + 248) / 8; tx++) {
             CachedTile t;
-            for (int y = 0; y < 8; y++)
-                for (int x = 0; x < 8; x++) {
-                    int wx = tx * 8 + x, wy = ty * 8 + y;
-                    int row = wy - s.cameraY;
-                    int dx = wx - s.cameraX + c.snapshot.raster[row][0].x;
-                    int dy = row + c.snapshot.raster[row][0].y;
-                    t.pixels[y * 8 + x] = bgPixel(c.snapshot, 0, dx, dy, true);
-                }
+            for (int y = 0; y < 8; y++) {
+                int row = ty * 8 + y - s.cameraY;
+                auto scroll = c.snapshot.raster[row][0];
+                copyBgRow(c.snapshot, 0, tx * 8 - s.cameraX + scroll.x, row + scroll.y,
+                          t.pixels.data() + y * 8, 8);
+            }
             auto [it, added] = cache.try_emplace(key(tx, ty));
             auto &previous = it->second;
             if (added || previous.pixels != t.pixels) {
@@ -473,23 +472,31 @@ void World::prepareGraphics(const Core &c, const Scene &s, bool terrain) {
     sceneryW = int(c.width);
     sceneryH = int(c.height);
     if (needScenery) {
+        std::array<uint32_t, 256> row;
+        bool changed = scenery.size() != size_t(sceneryW) * sceneryH;
         scenery.resize(size_t(sceneryW) * sceneryH);
         for (int y = 0; y < sceneryH; y++) {
             int dx = v.rasterValid ? v.raster[y][1].x : v.layers[1].x;
             int dy = v.rasterValid ? v.raster[y][1].y : v.layers[1].y + 1;
-            for (int x = 0; x < sceneryW; x++)
-                scenery[y * sceneryW + x] = bgPixel(v, 1, x + dx, y + dy, true);
+            copyBgRow(v, 1, dx, y + dy, row.data(), sceneryW);
+            auto dest = scenery.data() + y * sceneryW;
+            if (!std::equal(row.begin(), row.begin() + sceneryW, dest)) {
+                std::copy_n(row.data(), sceneryW, dest);
+                changed = true;
+            }
         }
+        if (changed)
+            ++sceneryRevision;
     } else
         scenery.clear();
     if (!s.fullMap || s.kind != 4)
         return;
-    bool secondary = wholeLevel && complete.secondary;
+    bool secondary = complete.ready && complete.secondary;
     bool reusable = sameGraphics && blockPixels.size() == 544 &&
                     (secondary ? secondaryPixels.size() == 544 : secondaryPixels.empty());
     blockPixels.resize(544);
     blockAttributes.resize(544);
-    if (wholeLevel && complete.secondary)
+    if (secondary)
         secondaryPixels.resize(544);
     else
         secondaryPixels.clear();
@@ -566,16 +573,21 @@ void World::compose(const Core &c, Settings &s, int dw, int dh, float resolution
     if (!scene.valid && lastStage != -1)
         reset();
     bool completeReady = false;
-    if (scene.valid && wholeLevel) {
+    if (scene.valid && (wholeLevel || (scene.kind == 4 && s.view != 0))) {
         completeReady =
             complete.prepare(c, scene.kind, scene.stage, scene.vertical, scene.width, scene.height);
         if (completeReady) {
             scene.fullMap = true;
             scene.width = complete.x + complete.width;
             scene.height = complete.y + complete.height;
-        }
+        } else
+            scene.fullMap = false;
+    } else {
+        complete.ready = false;
+        complete.secondary = false;
     }
-    bool sceneryRequested = scene.fullMap && s.view > 0 && s.view < 3 && s.background <= 1;
+    bool sceneryRequested = scene.fullMap && !complete.secondary && s.view > 0 && s.view < 3 &&
+                            s.background <= 1 && (c.snapshot.mainLayers & 2);
     if (needScenery != sceneryRequested)
         graphicsVersion = ~uint64_t(0);
     needScenery = sceneryRequested;
@@ -605,7 +617,7 @@ void World::compose(const Core &c, Settings &s, int dw, int dh, float resolution
     if (s.view >= 3) {
         float left = 0, top = 0;
         float fw = float(sc.width), fh = float(sc.height);
-        if (wholeLevel) {
+        if (completeReady) {
             left = float(complete.x);
             top = float(complete.y);
             fw = float(complete.width);
@@ -764,22 +776,7 @@ void World::rasterCanvas(const Core &c, const Settings &s) {
                                       double(c.width),
                                       double(c.height),
                                       double(!c.native.empty())}};
-    uint64_t mapRevision = wholeLevel ? complete.contentFingerprint() : 0;
-    if (!wholeLevel && sc.kind == 4) {
-        int base = c.cart.family == Family::AllStarsWorld ? 0xc700 : 0xc800;
-        mapRevision = 1469598103934665603ull;
-        for (int i = 0; i < 0x3600; ++i) {
-            mapRevision ^= c.snapshot.ram[base + i];
-            mapRevision *= 1099511628211ull;
-            mapRevision ^= c.snapshot.ram[base + 0x10000 + i];
-            mapRevision *= 1099511628211ull;
-        }
-    }
-    if (needScenery)
-        for (auto pixel : scenery) {
-            mapRevision ^= pixel;
-            mapRevision *= 1099511628211ull;
-        }
+    uint64_t mapRevision = complete.ready ? complete.contentRevision() : 0;
     auto overlayNative = [&] {
         if (c.native.empty())
             return;
@@ -842,7 +839,8 @@ void World::rasterCanvas(const Core &c, const Settings &s) {
     };
     if (retainTerrain && retainedValid && retainedKey == renderKey &&
         retainedGraphics == graphicsRevision &&
-        (wholeLevel || retainedObserved == observedRevision) && retainedMap == mapRevision) {
+        (sc.fullMap || retainedObserved == observedRevision) && retainedMap == mapRevision &&
+        (!needScenery || retainedScenery == sceneryRevision)) {
         canvas.pixels = retainedPixels;
         ++terrainReuses;
         overlayNative();
@@ -857,6 +855,7 @@ void World::rasterCanvas(const Core &c, const Settings &s) {
             retainedGraphics = graphicsRevision;
             retainedObserved = observedRevision;
             retainedMap = mapRevision;
+            retainedScenery = sceneryRevision;
             retainedValid = true;
         } else
             retainedValid = false;
@@ -868,11 +867,11 @@ void World::rasterCanvas(const Core &c, const Settings &s) {
     auto pixelY = [&](float y) {
         return int(std::ceil((y - canvas.y) * canvas.height / canvas.worldHeight));
     };
-    int left = std::clamp(pixelX(float(std::min(wholeLevel ? complete.x : 0, sc.cameraX))), 0,
+    int left = std::clamp(pixelX(float(std::min(complete.ready ? complete.x : 0, sc.cameraX))), 0,
                           canvas.width);
     int right =
         std::clamp(pixelX(float(std::max(sc.width, sc.cameraX + int(c.width)))), 0, canvas.width);
-    int top = std::clamp(pixelY(float(std::min(wholeLevel ? complete.y : 0, sc.cameraY))), 0,
+    int top = std::clamp(pixelY(float(std::min(complete.ready ? complete.y : 0, sc.cameraY))), 0,
                          canvas.height);
     int bottom = std::clamp(pixelY(float(std::max(sc.height, sc.cameraY + int(c.height)))), 0,
                             canvas.height);
@@ -940,7 +939,8 @@ void World::rasterCanvas(const Core &c, const Settings &s) {
                 continue;
             uint32_t p = 0;
             if (sc.fullMap && s.view < 3 && wx >= 0 && wx < sc.width && wy >= 0 && wy < sc.height)
-                p = s.background <= 1   ? backdrop(c, sc, wx, wy)
+                p = s.background <= 1   ? (needScenery ? backdrop(c, sc, wx, wy)
+                                                       : rgb(c.snapshot.palette[0], c.snapshot.brightness))
                     : s.background == 3 ? 0xff000000
                                         : 0xff101c29;
             auto t = terrain(c, scene, wx, wy);

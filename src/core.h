@@ -5,6 +5,7 @@
 #include <deque>
 #include <libretro.h>
 #include <map>
+#include <memory>
 namespace mcu {
 class Core {
     static Core *active;
@@ -18,14 +19,27 @@ class Core {
     bool initialised = false;
     int pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
     struct RewindFrame {
-        std::vector<uint8_t> state;
+        std::vector<uint8_t> previous;
         std::vector<int16_t> pcm;
+        unsigned width, height;
+        size_t rawBytes;
+        size_t bytes() const {
+            return sizeof(*this) + previous.capacity() + pcm.capacity() * sizeof(int16_t);
+        }
     };
     std::deque<RewindFrame> history;
+    std::vector<uint8_t> rewindHead;
     size_t historyBytes = 0;
+    size_t engineStateBytes = 0;
     std::vector<int16_t> frameAudio, audioScratch;
     mutable std::vector<uint8_t> stateScratch, packedScratch;
     bool recordingAudio = false, reverseDirection = false;
+    std::unique_ptr<McuPresentation> restoreDisplay;
+    bool captureRaw(size_t engineSize) const;
+    bool restoreRaw(const std::vector<uint8_t> &, size_t engineSize, unsigned w, unsigned h,
+                    bool hasPresentation, bool flushAudio);
+    void appendHistory(unsigned w, unsigned h);
+    void clearHistory();
     void saveSram();
     void readSram();
 
@@ -60,7 +74,7 @@ class Core {
     bool rewind();
     fs::path statePath(int) const;
     size_t rewindCount() const { return history.size(); }
-    size_t rewindBytes() const { return historyBytes; }
+    size_t rewindBytes() const { return historyBytes + rewindHead.capacity(); }
     static std::vector<int16_t> reverseStereo(const std::vector<int16_t> &);
 };
 } // namespace mcu

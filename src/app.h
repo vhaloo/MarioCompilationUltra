@@ -125,11 +125,13 @@ class App {
     void extrasUi();
     void helpUi();
     void hintUi();
+    void rewindUi();
     void furniture();
     std::string guideKey, guideRequested;
     bool guideOpen = false;
     uint64_t noticeStarted = 0, hintStarted = 0;
     bool rewinding = false;
+    size_t rewindStartFrames = 0;
     std::array<uint16_t, 2> previousQuick{};
     AndroidDisplay mobileDisplay;
     int thermalStatus = 0;
@@ -160,7 +162,7 @@ class App {
     void appearanceOptions();
     void optionProfiles();
     void profileOperation(bool load, int slot);
-    void persistOptions(const char *notice);
+    bool persistOptions(const char *notice);
     MobileLayout touchLayout;
     MobileTouches touch;
     uint16_t pendingTouchButtons = 0;
@@ -191,6 +193,7 @@ class App {
     World world;
     ObjectPreviews previews;
     bool menu = true, quit = false, focused = true, backgrounded = false;
+    bool mobileCheckpointSaved = false;
     bool dirty = true, menuVerificationOnly = false;
     bool vsyncActive = false;
     uint16_t spatialButtons = 0;

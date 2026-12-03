@@ -28,46 +28,64 @@ McuVideo::Scroll worldCamera(const Core &c, int layer) {
     return alignRasterCamera(c.snapshot, layer,
                              {word(r, 0x1a + layer * 4), word(r, 0x1c + layer * 4) + 1});
 }
+namespace {
+// Resolve the cartridge's two screen directories once per layer, then read
+// the live block bytes. Some rooms move either layer away from its usual bank.
+struct WorldLayer {
+    std::array<int, 32> low, high;
+    int fallbackBase;
+    bool upright;
+    WorldLayer(const Core &c, int layer) {
+        const auto &rom = c.cart.bytes;
+        const auto &ram = c.snapshot.ram;
+        unsigned bank = c.cart.family == Family::AllStarsWorld ? 0x300000 : 0;
+        fallbackBase = layer ? -1 : bank ? 0xc700 : 0xc800;
+        upright = (ram[0x5b] & (1 << layer)) != 0;
+        auto directory = [&](unsigned table, std::array<int, 32> &bases) {
+            bases.fill(-1);
+            int layouts = word(rom, offset(bank | table) + layer * 2);
+            if (layouts < 0x8000)
+                return;
+            int screens = word(rom, offset(bank | unsigned(layouts)) + (ram[0x1925] & 31) * 2);
+            if (screens < 0x8000)
+                return;
+            size_t entry = offset(bank | unsigned(screens));
+            for (int &base : bases) {
+                if (entry + 2 >= rom.size())
+                    break;
+                unsigned target = unsigned(word(rom, entry)) | unsigned(rom[entry + 2]) << 16;
+                if (target >= 0x7ec700 && target < 0x800000)
+                    base = int(target - 0x7e0000);
+                entry += 3;
+            }
+        };
+        directory(0xbea8, low);
+        directory(0xbeac, high);
+    }
+    int cell(const McuVideo &video, int x, int y) const {
+        if (x < 0 || y < 0 || (upright ? x >= 512 : y >= 432))
+            return -1;
+        int screen = (upright ? y : x) / 256;
+        if (screen >= 32)
+            return -1;
+        int intra = upright ? x / 256 * 256 + ((y / 16) & 15) * 16 + ((x / 16) & 15)
+                            : y / 16 * 16 + ((x / 16) & 15);
+        auto &ram = video.ram;
+        if (low[screen] >= 0 && high[screen] >= 0 &&
+            size_t(std::max(low[screen], high[screen]) + intra) < ram.size())
+            return ram[low[screen] + intra] | ram[high[screen] + intra] << 8;
+        int index = screen * (upright ? 512 : 432) + intra;
+        if (fallbackBase < 0 || index >= 0x3600)
+            return -1;
+        return ram[fallbackBase + index] | ram[fallbackBase + 0x10000 + index] << 8;
+    }
+};
+}
 int worldMapCell(const Core &c, int layer, int wx, int wy) {
-    if (wx < 0 || wy < 0 || layer < 0 || layer > 1)
-        return -1;
-    auto &rom = c.cart.bytes;
-    auto &ram = c.snapshot.ram;
-    unsigned bank = c.cart.family == Family::AllStarsWorld ? 0x30 : 0;
-    int mode = ram[0x1925] & 31;
-    bool upright = (ram[0x5b] & (1 << layer)) != 0;
-    int screen = upright ? wy / 256 : wx / 256;
-    int intra = upright ? (wx / 256) * 256 + ((wy / 16) & 15) * 16 + ((wx / 16) & 15)
-                        : (wy / 16) * 16 + ((wx / 16) & 15);
-    if (screen >= 32 || (upright ? wx >= 512 : wy >= 432))
-        return -1;
-    auto address = [&](unsigned table) -> int {
-        int layouts = word(rom, offset(bank << 16 | table) + layer * 2);
-        if (layouts < 0x8000)
-            return -1;
-        int screens = word(rom, offset(bank << 16 | unsigned(layouts)) + mode * 2);
-        if (screens < 0x8000)
-            return -1;
-        size_t entry = offset(bank << 16 | unsigned(screens)) + screen * 3;
-        if (entry + 2 >= rom.size())
-            return -1;
-        unsigned target = unsigned(word(rom, entry)) | unsigned(rom[entry + 2]) << 16;
-        if (target < 0x7ec700 || target + intra >= 0x800000)
-            return -1;
-        return int(target - 0x7e0000) + intra;
-    };
-    int low = address(0xbea8), high = address(0xbeac);
-    if (low >= 0 && high >= 0 && size_t(low) < ram.size() && size_t(high) < ram.size())
-        return ram[low] | ram[high] << 8;
-    // Original synthetic fixtures and earlier single-layer profiles need no ROM
-    // directory. Preserve the existing, bounded layer-one layout in that case.
-    if (layer)
-        return -1;
-    int index = upright ? (wy / 256) * 512 + intra : screen * 432 + intra;
-    int base = c.cart.family == Family::AllStarsWorld ? 0xc700 : 0xc800;
-    return index < 0x3600 ? ram[base + index] | ram[base + 0x10000 + index] << 8 : -1;
+    return layer >= 0 && layer < 2 ? WorldLayer(c, layer).cell(c.snapshot, wx, wy) : -1;
 }
 void CompleteMap::reset() {
+    ++revision;
     ready = attempted = false;
     cartridge = 0;
     kind = identity = pointer = -1;
@@ -181,17 +199,35 @@ bool CompleteMap::prepare(const Core &c, int gameKind, int stage, bool upright, 
         }
         int cols = (kind == 4 ? primaryWidth : width) / 16;
         int rows = (kind == 4 ? primaryHeight : height) / 16;
-        cells.resize(size_t(cols) * rows);
-        if (kind == 4 && secondary)
-            secondaryCells.resize(cells.size());
-        for (int row = 0; row < rows; ++row)
-            for (int col = 0; col < cols; ++col) {
-                size_t index = size_t(row) * cols + col;
-                cells[index] = uint16_t(kind == 4 ? worldMapCell(c, 0, col * 16, row * 16)
-                                                  : readCell(c, x + col * 16, y + row * 16));
-                if (kind == 4 && secondary)
-                    secondaryCells[index] = uint16_t(worldMapCell(c, 1, col * 16, row * 16));
+        bool changed = false;
+        auto update = [&](std::vector<uint16_t> &plane, auto read) {
+            size_t count = size_t(cols) * rows;
+            changed |= plane.size() != count;
+            plane.resize(count);
+            size_t i = 0;
+            for (int row = 0; row < rows; ++row)
+                for (int col = 0; col < cols; ++col, ++i) {
+                    uint16_t value = uint16_t(read(col * 16, row * 16));
+                    changed |= plane[i] != value;
+                    plane[i] = value;
+                }
+        };
+        if (kind == 4) {
+            auto updateLayer = [&](int layer, std::vector<uint16_t> &plane) {
+                WorldLayer directory(c, layer);
+                update(plane, [&](int wx, int wy) { return directory.cell(c.snapshot, wx, wy); });
+            };
+            updateLayer(0, cells);
+            if (secondary)
+                updateLayer(1, secondaryCells);
+            else if (!secondaryCells.empty()) {
+                secondaryCells.clear();
+                changed = true;
             }
+        } else
+            update(cells, [&](int wx, int wy) { return readCell(c, x + wx, y + wy); });
+        if (changed)
+            ++revision;
     }
     return ready;
 }

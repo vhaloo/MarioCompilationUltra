@@ -83,6 +83,7 @@ bool App::mobileEvent(const SDL_Event &e) {
         return true;
     }
     if (e.type == SDL_APP_WILLENTERBACKGROUND || e.type == SDL_APP_DIDENTERBACKGROUND) {
+        bool checkpointNeeded = !backgrounded || !mobileCheckpointSaved;
         backgrounded = true;
         touch.clear();
         volumeFinger.reset();
@@ -90,16 +91,22 @@ bool App::mobileEvent(const SDL_Event &e) {
         core.buttons[0] = core.buttons[1] = 0;
         core.clearAudio();
         focused = false;
-        if (core.loaded) {
-            try {
-                core.flushBattery();
-                if (settings.autoResume)
-                    core.save(0);
-            } catch (const std::exception &error) {
-                notify(error.what());
+        if (checkpointNeeded) {
+            bool saved = true;
+            if (core.loaded) {
+                try {
+                    core.flushBattery();
+                    if (settings.autoResume && !core.save(0)) {
+                        saved = false;
+                        notify(core.status);
+                    }
+                } catch (const std::exception &error) {
+                    saved = false;
+                    notify(error.what());
+                }
             }
+            mobileCheckpointSaved = persistOptions(nullptr) && saved;
         }
-        persistOptions(nullptr);
     }
     if (e.type == SDL_APP_DIDENTERFOREGROUND) {
         backgrounded = false;
@@ -310,9 +317,6 @@ void App::mobileOverlay() {
             draw->AddCircle({at.x, at.y}, 4 * density, IM_COL32(255, 218, 128, 240), 16, density);
         }
     }
-    if (rewinding && settings.rewindIndicator)
-        draw->AddText({touchLayout.safe.x + 12 * density, touchLayout.game.y + 8 * density},
-                      IM_COL32(250, 217, 109, 255), tr("Rewinding"));
 }
 void App::mobileOptions() {
     watchOptions();

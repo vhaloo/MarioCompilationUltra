@@ -1,4 +1,4 @@
-Mario Compilation Ultra 0.12.2 · Watch view
+Mario Compilation Ultra 0.13.0 · Watch view
 
 Turn the crown or bezel to zoom. In menus it scrolls; touch + and - also work.
 
@@ -20,5 +20,5 @@ Watch tests use touch and rotary input events on a Galaxy Watch8 Classic. Comfor
 
 /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 
-adb install -r MarioCompilationUltra-0.12.2-Wear-public.apk
+adb install -r MarioCompilationUltra-0.13.0-Wear-public.apk
 adb push cartridge.sfc /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/

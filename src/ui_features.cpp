@@ -4,8 +4,15 @@
 #include <imgui_internal.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace mcu {
+static std::string rewindTime(const Core &core) {
+    unsigned seconds = unsigned(std::ceil(core.rewindCount() / core.fps));
+    char text[24];
+    std::snprintf(text, sizeof(text), "%u:%02u", seconds / 60, seconds % 60);
+    return text;
+}
 void App::notify(const std::string &text) {
     message = text;
     noticeStarted = SDL_GetTicks64();
@@ -165,6 +172,8 @@ void App::extrasUi() {
         choice("Rewind memory", settings.rewindMemory, {"24 MiB", "96 MiB", "192 MiB"});
         choice("Rewind control", settings.rewindButton,
                {"Left trigger", "Right trigger", "Left shoulder", "Right shoulder"});
+        if (core.loaded && settings.rewind)
+            ImGui::Text("%s   %s", tr("Rewind available"), rewindTime(core).c_str());
         ImGui::TextWrapped("%s", tr("Rewind follows the original game speed. History duration "
                                     "depends on the cartridge and selected memory budget."));
     } else if (tab == 4) {
@@ -283,11 +292,34 @@ void App::hintUi() {
             mouse.y >= at.y && mouse.y <= at.y + size.y)
             toggleMenu();
     }
-    if (rewinding && settings.rewindIndicator)
-        d->AddText({14, 14}, IM_COL32(250, 217, 109, 255), tr("Rewinding"));
     if (!message.empty() && noticeStarted && settings.noticeSeconds &&
         now - noticeStarted < uint64_t(settings.noticeSeconds) * 1000)
         d->AddText({14, drawableHeight - 30.f}, IM_COL32(238, 240, 221, 255), message.c_str());
+}
+void App::rewindUi() {
+    auto *draw = ImGui::GetForegroundDrawList();
+    const bool mobile = mobileActive(), watch = watchActive();
+    float unit = uiUnit(), font = (watch ? 14.f : 17.f) * unit;
+    std::string label = core.rewindCount() ? std::string(tr("Rewinding")) + "  " + rewindTime(core)
+                                           : tr("Start of history");
+    auto safe = mobile ? touchLayout.safe : MobileRect{0, 0, float(drawableWidth), float(drawableHeight)};
+    float cap = safe.w * (watch ? .66f : .9f);
+    float width = ImGui::GetFont()->CalcTextSizeA(font, FLT_MAX, 0, label.c_str()).x;
+    if (width > cap - 24 * unit && width > 0)
+        font *= std::max(.25f, (cap - 24 * unit) / width);
+    width = std::min(cap, ImGui::GetFont()->CalcTextSizeA(font, FLT_MAX, 0, label.c_str()).x + 24 * unit);
+    float x = safe.x + (safe.w - width) * .5f;
+    float y = safe.y + (watch ? safe.h * .18f : 12 * unit);
+    float bottom = y + font + 14 * unit;
+    draw->AddRectFilled({x, y}, {x + width, bottom}, IM_COL32(11, 20, 30, 230), 7 * unit);
+    draw->AddText(ImGui::GetFont(), font, {x + 12 * unit, y + 4 * unit},
+                  IM_COL32(255, 230, 162, 255), label.c_str());
+    float left = x + 10 * unit, right = x + width - 10 * unit;
+    float fraction = rewindStartFrames ? std::min(1.f, float(core.rewindCount()) / rewindStartFrames) : 0.f;
+    draw->AddLine({left, bottom - 5 * unit}, {right, bottom - 5 * unit}, IM_COL32(89, 102, 111, 255), 2 * unit);
+    if (fraction > 0)
+        draw->AddLine({left, bottom - 5 * unit}, {left + (right - left) * fraction, bottom - 5 * unit},
+                      IM_COL32(255, 213, 120, 255), 2 * unit);
 }
 void App::furniture() {
     if (!core.loaded || menu || !settings.desktopPresentation)

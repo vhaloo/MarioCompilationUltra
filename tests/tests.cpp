@@ -206,6 +206,32 @@ int main() {
             for (int i = 0; i < 24; i++)
                 core.tick();
             check(core.rewindCount() > 0 && core.rewind(), "Bounded rewind works");
+            check(core.restore(b) && core.rewindCount() == 0 && core.rewindBytes() == 0,
+                  "Loading an independent checkpoint discards the previous timeline");
+            auto narrowPixels = core.native;
+            core.tick();
+            core.width = 512;
+            core.native.assign(size_t(core.width) * core.height, 0xff97527b);
+            auto widePixels = core.native;
+            core.tick();
+            core.tick();
+            check(core.rewind() && core.rewind() && core.width == 512 && core.native == widePixels,
+                  "Rewind crosses a native resolution change exactly");
+            core.buttons[0] = 1;
+            core.tick();
+            check(core.rewind() && core.native == widePixels && core.rewind() &&
+                      core.width == 256 && core.native == narrowPixels && !core.rewind() &&
+                      core.rewindBytes() == 0, "Branching after rewind preserves the older history");
+            double originalFps = core.fps;
+            core.fps = 1; // Exercise the 120-second history cap in 126 synthetic ticks.
+            uint64_t firstFrame = core.frame;
+            for (int i = 0; i < 126; ++i)
+                core.tick();
+            check(core.rewindCount() == 120, "Rewind discards the oldest frames at the time cap");
+            for (int i = 0; i < 120; ++i)
+                check(core.rewind() && core.frame == firstFrame + 125 - i,
+                      "Every retained delta remains usable after eviction");
+            core.fps = originalFps;
 
             // Original test graphics exercise both WRAM layouts without a commercial
             // cartridge or extracted assets. One solid block is at world row 24.

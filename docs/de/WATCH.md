@@ -1,4 +1,4 @@
-# Mario Compilation Ultra 0.12.2 · Uhransicht
+# Mario Compilation Ultra 0.13.0 · Uhransicht
 
 [English](../en/WATCH.md) · [Français](../fr/WATCH.md) · [Español](../es/WATCH.md) · [日本語](../ja/WATCH.md) · [Deutsch](../de/WATCH.md) · [Italiano](../it/WATCH.md) · [Português](../pt/WATCH.md) · [Русский](../ru/WATCH.md) · [简体中文](../zh/WATCH.md) · [한국어](../ko/WATCH.md)
 
@@ -27,8 +27,8 @@ Die Tests verwenden Touch- und Drehereignisse auf einer Galaxy Watch8 Classic. T
 ```text
 /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 
-adb install -r MarioCompilationUltra-0.12.2-Wear-public.apk
+adb install -r MarioCompilationUltra-0.13.0-Wear-public.apk
 adb push cartridge.sfc /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 ```
 
-[Wear APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.12.2/MarioCompilationUltra-0.12.2-Wear-public.apk) · [HTML](watch.html) · [Illustrierte Einstellungen](SETTINGS.md) · [Guide](README.md)
+[Wear APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.0/MarioCompilationUltra-0.13.0-Wear-public.apk) · [HTML](watch.html) · [Illustrierte Einstellungen](SETTINGS.md) · [Guide](README.md)

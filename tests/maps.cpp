@@ -240,6 +240,34 @@ int main() {
             composeVerified(world, c, settings, 1280, 720);
             check(world.sampleTerrainForTest(c, 0, 48) == 0xff00ff00,
                   "High-priority layer two terrain appears above low-priority layer one");
+            for (int view : {1, 3, 2, 4}) {
+                settings.view = view;
+                composeVerified(world, c, settings, 640, 360);
+                bool high = false;
+                check(world.sampleTerrainForTest(c, 0, 48) == 0xff00ff00 &&
+                          world.volumeTerrain(c, 1, 0, 48, high) == 0xff00ff00 && high,
+                      "Changing views keeps the live second terrain plane at its world offset");
+            }
+            settings.view = 1;
+            put(r, 0x1e, 128);
+            ++c.imageVersion;
+            world.compose(c, settings, 640, 360);
+            check(world.sampleTerrainForTest(c, 0, 48) != 0xff00ff00 &&
+                      world.sampleTerrainForTest(c, -16, 48) == 0xff00ff00,
+                  "Panorama follows a moving platform beyond the primary layer's left edge");
+            put(r, 0x1e, 112);
+            c.snapshot.rasterValid = true;
+            for (auto &line : c.snapshot.raster) {
+                line[0] = {80, 65};
+                line[1] = {112, 49};
+            }
+            c.lastRestoreImage = ++c.imageVersion;
+            settings.view = 4;
+            world.compose(c, settings, 640, 360);
+            check(world.sampleTerrainForTest(c, 0, 48) == 0xff00ff00 &&
+                      world.sampleTerrainForTest(c, -16, 48) != 0xff00ff00,
+                  "Rewinding restores the earlier platform position without a duplicate");
+            c.snapshot.rasterValid = false;
             for (int corner = 0; corner < 4; ++corner)
                 put(rom, offset(0x0d8010) + corner * 2, 0x0400);
             ++c.imageVersion;

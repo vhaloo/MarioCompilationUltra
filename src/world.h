@@ -39,6 +39,7 @@ class World {
     uint64_t graphicsVersion = ~uint64_t(0);
     bool terrainPrepared = false;
     uint64_t graphicsRevision = 0, observedRevision = 0;
+    uint64_t sceneryRevision = 0, retainedScenery = 0;
     std::vector<uint32_t> retainedPixels;
     std::array<double, 28> retainedKey{};
     uint64_t retainedGraphics = 0, retainedObserved = 0, retainedMap = 0;
@@ -52,11 +53,12 @@ class World {
         previousCameraX = 0, previousCameraY = 0;
     uint64_t lastFrame = ~uint64_t(0);
     uint64_t seenRestore = 0;
-    bool wholeLevel = false, needScenery = false, cameraReady = false;
+    bool wholeLevel = false, needScenery = false, cameraReady = false, lastFullMap = false;
     uint32_t tilePixel(const McuVideo &, int bg, uint16_t attr, int x, int y) const;
     const std::array<uint32_t, 64> &preparedTile(const McuVideo &, int bg, uint16_t attr) const;
     void copyQuadrant(const McuVideo &, int bg, uint16_t attr, uint32_t *destination) const;
     uint32_t preparedTilePixel(const McuVideo &, int bg, uint16_t attr, int x, int y) const;
+    void copyBgRow(const McuVideo &, int bg, int x, int y, uint32_t *dst, int length) const;
     uint32_t bgPixel(const McuVideo &, int bg, int x, int y, bool prepared = false,
                      bool *high = nullptr) const;
     uint32_t terrain(const Core &, const Scene &, int x, int y) const;

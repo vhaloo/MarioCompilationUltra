@@ -1,5 +1,22 @@
 # Validation report
 
+## 0.13.0
+
+On Windows, the same six saved-level inputs ran for 900 simulation frames in both 0.12.2 and 0.13.0 with a 24 MiB rewind budget. The native image checksums matched across both versions for all six sequences. Every frame that remained in history was rewound and checked against the original display.
+
+| Game | Frames retained in 0.12.2 | Frames retained in 0.13.0 |
+| --- | ---: | ---: |
+| Super Mario Bros. | 174 | 900 |
+| The Lost Levels | 163 | 900 |
+| Super Mario Bros. 2 | 177 | 900 |
+| Super Mario Bros. 3 | 180 | 900 |
+| Super Mario World | 140 | 900 |
+| Yoshi’s Island | 122 | 900 |
+
+The 900-frame histories used 10.1–12.4 MiB. The Windows test measured 25–39% less thread CPU time per forward tick, including the native image checksum. These timings cover emulation and history recording on this PC. Rendering and headset frame delivery are measured separately.
+
+The visual regression uses real saved rooms in all six games. It compares native images and captured video registers after rewind, replay and disk restore. The display matrix covers five views, three volume settings and desktop, ultrawide, 4K, phone, tablet and round-watch layouts. A separate two-layer fixture shifts a platform across the left edge of a room, changes views and restores its earlier position. The Android lifecycle test sends consecutive suspend events and checks the checkpoint write count. The OpenGL ES test on a desktop GPU passed 41 shader cases with a maximum difference of one color value.
+
 ## 0.11.0
 
 The rewind regression records the displayed PPU state, runs the emulator forward, then restores the earlier frame. It checks independently modified scanlines, tiles, palette entries, sprites, native pixels, WRAM and the frame number. A generated map fixture compares five camera views, four backgrounds and three volume settings. The volume checks include front, edge-on and rear views.

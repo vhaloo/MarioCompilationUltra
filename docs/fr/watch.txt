@@ -1,4 +1,4 @@
-Mario Compilation Ultra 0.12.2 · Vue montre
+Mario Compilation Ultra 0.13.0 · Vue montre
 
 Tourne la couronne ou la lunette pour zoomer. Dans les menus, elle fait défiler ; les boutons tactiles + et - fonctionnent aussi.
 
@@ -20,5 +20,5 @@ Les tests utilisent des événements tactiles et rotatifs sur une Galaxy Watch8 
 
 /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/
 
-adb install -r MarioCompilationUltra-0.12.2-Wear-public.apk
+adb install -r MarioCompilationUltra-0.13.0-Wear-public.apk
 adb push cartridge.sfc /sdcard/Android/data/com.vhaloo.mariocompilationultra.wear/files/CartridgeInbox/

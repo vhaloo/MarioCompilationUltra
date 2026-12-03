@@ -662,7 +662,6 @@ void App::input() {
         core.buttons[0] |=
             touch.buttons(touchLayout, settings.deadzone * .01f) | pendingTouchButtons;
         pendingTouchButtons = 0;
-        rewinding |= touch.held(TouchRewind);
     }
     any |= spatialButtons != 0;
     if (mobileActive())
@@ -783,6 +782,8 @@ void App::tick() {
     if (quest && quest->simulationPaused())
         return;
 #endif
+    if (!rewinding && settings.rewind && rewindHeld)
+        rewindStartFrames = core.rewindCount();
     rewinding = settings.rewind && rewindHeld;
     uint64_t began = SDL_GetPerformanceCounter();
     if (rewinding) {
@@ -1164,14 +1165,16 @@ void App::applyDefaults(Defaults group) {
     releaseInput = true;
     persistOptions("Default settings restored.");
 }
-void App::persistOptions(const char *notice) {
+bool App::persistOptions(const char *notice) {
     try {
         settings.save(library);
         if (notice)
             notify(tr(notice));
+        return true;
     } catch (const std::exception &e) {
         SDL_Log("Save settings: %s", e.what());
         notify(tr("Could not save settings."));
+        return false;
     }
 }
 void App::profileOperation(bool load, int slot) {
@@ -1517,8 +1520,7 @@ void App::optionsUi() {
     if (tab == 3) {
         check("Automatic resume", "Reprise automatique", settings.autoResume);
         if (settings.advancedOptions) {
-            check("Rewind (20–32 seconds, 96 MB maximum)",
-                  "Retour arrière (20–32 secondes, 96 Mo maximum)", settings.rewind);
+            check("Enable rewind", nullptr, settings.rewind);
             check("Pause when unfocused", "Pause en quittant la fenêtre", settings.pauseFocus);
         }
         slider("Volume", "Volume", settings.volume, 0, 100);
@@ -2074,13 +2076,14 @@ void App::render() {
                                float(core.height) / std::max(1, drawableHeight)}));
             int w = std::max(1, int(drawableWidth * scale)),
                 h = std::max(1, int(drawableHeight * scale));
-            if (!sceneTarget || sceneWidth != w || sceneHeight != h) {
+            int targetWidth = 0, targetHeight = 0;
+            if (sceneTarget)
+                SDL_QueryTexture(sceneTarget, nullptr, nullptr, &targetWidth, &targetHeight);
+            if (!sceneTarget || targetWidth != w || targetHeight != h) {
                 if (sceneTarget)
                     SDL_DestroyTexture(sceneTarget);
                 sceneTarget = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                                 SDL_TEXTUREACCESS_TARGET, w, h);
-                sceneWidth = w;
-                sceneHeight = h;
                 if (sceneTarget) {
                     SDL_SetTextureBlendMode(sceneTarget, SDL_BLENDMODE_NONE);
                     SDL_SetTextureScaleMode(sceneTarget, settings.view == 2 ? SDL_ScaleModeNearest
@@ -2088,6 +2091,8 @@ void App::render() {
                 }
             }
             if (sceneTarget && SDL_SetRenderTarget(renderer, sceneTarget) == 0) {
+                sceneWidth = w;
+                sceneHeight = h;
                 SDL_RenderSetScale(renderer, float(w) / drawableWidth, float(h) / drawableHeight);
                 SDL_Rect logical{0, 0, drawableWidth, drawableHeight};
                 SDL_RenderSetViewport(renderer, &logical);
@@ -2293,6 +2298,8 @@ void App::render() {
     hintUi();
     if (mobileActive())
         mobileOverlay();
+    if (rewinding && settings.rewindIndicator && !menu && core.loaded)
+        rewindUi();
     helpUi();
 #ifdef MCU_QUEST
     if (quest)

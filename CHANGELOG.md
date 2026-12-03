@@ -1,5 +1,15 @@
 # Releases
 
+## 0.13.0
+
+Rewind now stores the changes between frames. The on-screen timer shows how far you can go back, including on a round watch. In a 15-second test from a saved level in each of the six games, the smallest memory budget kept every frame.
+
+Super Mario World keeps moving platforms aligned across panorama, pixel, atlas, full-map and voxel views. Switching views or rewinding restores each terrain layer to its own position. The Android editions also avoid writing the same successful checkpoint twice when an app is suspended.
+
+## 0.12.2
+
+The launcher uses an original illustrated mushroom icon. Wear OS offers an adjustable lens with a straight projection and a live preview.
+
 ## 0.12.1
 
 Android, Wear OS and Meta Quest now recognize the verified download when Android gives its private data directory a second path. The matching signed APK opens in the system installer after the player chooses Update now.
