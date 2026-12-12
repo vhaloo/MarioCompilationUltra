@@ -12,7 +12,7 @@
 
 namespace mcu {
 void AdaptiveResolution::reset() {
-    tier = slow = fast = cooldown = referenceFrames = thermalTier = thermalRecovery = stalls = 0;
+    tier = slow = fast = cooldown = referenceFrames = thermalTier = thermalRecovery = stalls = overBudget = 0;
     average = gpuAverage = 0;
 }
 bool AdaptiveResolution::observe(double cpu, double gpu, double budget, bool enabled,
@@ -58,14 +58,18 @@ bool AdaptiveResolution::observe(double cpu, double gpu, double budget, bool ena
             : 0;
     if (cooldown > 0)
         --cooldown;
-    if (!cooldown && slow >= 12 && tier < int(scales.size()) - 1) {
+    // Long frames in a row need a faster response than a lost safety margin.
+    // A single save, a missed VSync or thermal recovery cannot trigger this path.
+    overBudget = work > budget * 1.18 ? std::min(18, overBudget + 1) : 0;
+    const bool urgent = overBudget >= (cooldown ? 18 : 6);
+    if ((urgent || (!cooldown && slow >= 12)) && tier < int(scales.size()) - 1) {
         ++tier;
         cooldown = 45;
-        slow = fast = 0;
+        slow = fast = overBudget = 0;
     } else if (!cooldown && fast >= 240 && tier > 0) {
         --tier;
         cooldown = 120;
-        slow = fast = 0;
+        slow = fast = overBudget = 0;
     }
     return level() != previous;
 }

@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.13.1
+# Mario Compilation Ultra 0.14.0
 
 Colección local de SNES con una interfaz adaptable para PC y vistas ampliadas experimentales. Snes9x simula las cartuchos, incluido Super FX. El proyecto no afirma haber descompilado todos los juegos.
 
-[Descarga e inicio desde el escritorio](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.13.1) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Descarga e inicio desde el escritorio](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.14.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Descarga e inicio desde el escritorio
 
@@ -26,6 +26,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Windows.ps1
 # Linux
 sh ./Install-Linux.sh
 ```
+
+Elige un juego para empezar. Vuelve a elegir la partida en curso para reanudarla. En Pantalla puedes comparar cinco estilos de la misma escena. Simple incluye los ajustes básicos. En Avanzado, guarda tu perfil antes de probar otro estilo. Cuando los seis juegos estén listos, abre Cartuchos debajo de la colección para importar otro archivo.
 
 ![Colección](screenshots/0.png)
 
@@ -53,7 +55,7 @@ Abre Capturas del juego en Pantalla para comparar la misma escena en distintas v
 
 La Colección tiene un botón de restablecimiento general. Cada página de ajustes tiene su propio botón. Los cartuchos y las partidas se conservan. Un perfil nuevo abre la vista 2D original.
 
-## Abrir ajustes avanzados
+## Simple · Avanzado
 
 Elige una apariencia. Sustituye los ajustes actuales de imagen y cámara.
 
@@ -87,15 +89,15 @@ La versión 0.8 adapta resolución del entorno, cuadrícula de vóxeles, frecuen
 
 ## Teléfonos y tabletas Android
 
-[Teléfonos y tabletas Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Android-public.apk)
+[Teléfonos y tabletas Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk)
 
 ## Vista del reloj
 
-[Vista del reloj](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Wear-public.apk) · [Ajustes ilustrados](SETTINGS.md)
+[Vista del reloj](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Wear-public.apk) · [Ajustes ilustrados](SETTINGS.md)
 
 ## Quest VR / RA
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Quest-public.apk) · [Quest VR / RA](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Quest-public.apk) · [Quest VR / RA](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## Controles
 
@@ -167,7 +169,7 @@ Vuelve a elegir el cartucho si moviste el archivo o desconectaste la unidad. El 
 
 ![Quest VR / RA](screenshots/6.png)
 
-## Paquetes y validación · 0.13.1
+## Paquetes y validación · 0.14.0
 
 El mapa completo conserva el terreno bajo la cámara en movimiento. En pantallas táctiles, desliza el pulgar de Y hacia B para correr y saltar a la vez. Las versiones para Mac son experimentales. Queda por verificar el juego en un visor Quest y en un reloj físicos.
 

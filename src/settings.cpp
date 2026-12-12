@@ -66,7 +66,8 @@ void Settings::restoreDefaults(Defaults group) {
                 &Settings::volumeAngle, &Settings::volumeTilt, &Settings::volumeRound);
         break;
     case Defaults::Camera:
-        restore(&Settings::background, &Settings::blur, &Settings::brightness,
+        restore(&Settings::view, &Settings::watchZoom, &Settings::volumeAngle,
+                &Settings::volumeTilt, &Settings::background, &Settings::blur, &Settings::brightness,
                 &Settings::softEdges, &Settings::cameraMode, &Settings::freeze,
                 &Settings::cameraX, &Settings::cameraY, &Settings::guide, &Settings::locator,
                 &Settings::minimap, &Settings::inset, &Settings::enemyMarkers, &Settings::showHud,

@@ -77,7 +77,9 @@ void App::clearExampleTextures() {
         }
     exampleChecked = {};
 }
-bool App::exampleImage(int game, int style, float width) {
+SDL_Texture *App::exampleTexture(int game, int style) {
+    if (game < 0 || game >= int(games().size()) || style < 0 || style >= int(ExampleCount))
+        return nullptr;
     auto &texture = exampleTextures[game][style];
     auto &checked = exampleChecked[game][style];
     if (!checked) {
@@ -92,6 +94,8 @@ bool App::exampleImage(int game, int style, float width) {
                     if (auto *bitmap = SDL_LoadBMP_RW(source, 1)) {
                         texture = SDL_CreateTextureFromSurface(renderer, bitmap);
                         SDL_FreeSurface(bitmap);
+                        if (texture)
+                            SDL_SetTextureScaleMode(texture, SDL_ScaleModeLinear);
                     }
                 }
             }
@@ -99,6 +103,10 @@ bool App::exampleImage(int game, int style, float width) {
             // A local capture is optional. Keep settings usable with a missing file.
         }
     }
+    return texture;
+}
+bool App::exampleImage(int game, int style, float width) {
+    auto *texture = exampleTexture(game, style);
     int w = 0, h = 0;
     if (!texture || SDL_QueryTexture(texture, nullptr, nullptr, &w, &h) || w <= 0 || h <= 0)
         return false;
@@ -127,18 +135,183 @@ bool App::exampleForSetting(const char *key, float width) {
     int game = exampleGame < 0 ? std::max(0, gameIndex(core.currentId)) : exampleGame;
     return style >= 0 && exampleImage(game, style, width);
 }
+void App::previewSelector(int &game) {
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##example-game", tr(games()[game].title.c_str()))) {
+        for (int i = 0; i < int(games().size()); ++i) {
+            if (ImGui::Selectable(tr(games()[i].title.c_str()), i == game, 0,
+                                  {0, mobileActive() ? 40 * uiUnit() : 0}))
+                exampleGame = game = i;
+            if (i == game)
+                ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+}
+// A cartridge pictogram is also usable before the first capture. Its stamp
+// uses only a catalog number and procedural shapes, with no game imagery.
+static void cartridgeStamp(ImDrawList *draw, ImVec2 p, float w, float h, ImU32 accent, int game) {
+    if (w <= 0 || h <= 0)
+        return;
+    float u = std::min(w / 128.f, h / 92.f);
+    auto at = [&](float x, float y) {
+        return p + ImVec2(w * .5f + (x - 64) * u, h * .5f + (y - 46) * u);
+    };
+    ImU32 ink = IM_COL32(11, 21, 35, 255), shell = IM_COL32(54, 73, 94, 255);
+    draw->AddRectFilled(p, p + ImVec2(w, h), ink, 6 * u);
+    draw->AddCircleFilled(at(64, 46), 43 * u, (accent & 0xffffff) | 0x18000000);
+    draw->AddRectFilled(at(19, 16), at(109, 76), shell, 6 * u);
+    draw->AddRectFilled(at(26, 69), at(102, 80), shell, 2 * u);
+    draw->AddRectFilled(at(34, 70), at(94, 78), ink, u);
+    for (int i = 0; i < 12; ++i)
+        draw->AddRectFilled(at(36 + i * 4.8f, 72), at(39 + i * 4.8f, 77), accent);
+    draw->AddRectFilled(at(27, 21), at(101, 62), ink, 3 * u);
+    draw->AddRectFilled(at(30, 24), at(98, 59), accent, 2 * u);
+    for (int i = 0; i <= game; ++i)
+        draw->AddRectFilled(at(35 + 5 * i, 53), at(38 + 5 * i, 56), ink);
+    char number[] = {'0', char('1' + game), 0};
+    float scale = std::min(32.f * u, ImGui::GetFontSize() * 1.6f);
+    auto extent = ImGui::GetFont()->CalcTextSizeA(scale, FLT_MAX, 0, number);
+    draw->AddText(ImGui::GetFont(), scale, at(64, 40) - extent * .5f, ink, number);
+}
+bool App::previewButton(int game, int style, const char *label, ImVec2 size, bool active,
+                        const char *action) {
+    // One focusable target for pointer, D-pad and touch. No child scroll areas.
+    float unit = uiUnit(), font = ImGui::GetFontSize();
+    auto &g = games()[game];
+    auto accent = !action || settings.highContrast ? IM_COL32(119, 233, 191, 255)
+                  : IM_COL32((g.colour >> 16) & 255, (g.colour >> 8) & 255, g.colour & 255, 255);
+    ImGui::PushStyleColor(ImGuiCol_Button, active ? IM_COL32(27, 68, 67, 255)
+                                                : IM_COL32(26, 39, 56, 255));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 9 * unit);
+    bool clicked = ImGui::Button("##preview", size);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+    if (!ImGui::IsItemVisible())
+        return clicked;
+    auto *draw = ImGui::GetWindowDrawList();
+    auto p = ImGui::GetItemRectMin(), end = ImGui::GetItemRectMax();
+    const bool focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
+    const bool hot = ImGui::IsItemHovered() || focused;
+    const auto text = ImGui::GetColorU32(ImGuiCol_Text);
+    const float pad = 9 * unit, gap = 6 * unit, border = 2 * unit;
+    const bool stacked = size.y >= 2 * font + (action ? 76 : 51) * unit &&
+                         size.y > size.x * .45f;
+    const float strip = font * (action ? 2.35f : 2.f) + pad;
+    const float h = stacked ? size.y - strip - pad : size.y - pad * 2;
+    const float w = stacked ? size.x - pad * 2 : std::min(h * 16 / 9, size.x * .34f);
+    ImVec2 origin = p + ImVec2(pad, pad);
+    draw->PushClipRect(p, end, true);
+    if (active || hot)
+        draw->AddRect(p + ImVec2(unit, unit), end - ImVec2(unit, unit),
+                      focused ? ImGui::GetColorU32(ImGuiCol_NavCursor) : accent, 9 * unit,
+                      0, border);
+    auto *texture = exampleTexture(game, style);
+    if (!texture && action)
+        texture = exampleTexture(game, 0);
+    if (texture && h > 0 && w > 0) {
+        const float fit = std::min(w / 16, h / 9);
+        ImVec2 a = origin + ImVec2((w - 16 * fit) * .5f, (h - 9 * fit) * .5f);
+        draw->AddRectFilled(origin, origin + ImVec2(w, h), IM_COL32(10, 18, 28, 255), 5 * unit);
+        draw->AddImageRounded((ImTextureID)(intptr_t)texture, a, a + ImVec2(16 * fit, 9 * fit),
+                              {0, 0}, {1, 1}, ImGui::GetColorU32(ImVec4(1, 1, 1, 1)), 4 * unit);
+    } else if (action)
+        cartridgeStamp(draw, origin, w, h, accent, game);
+    else {
+        float side = std::min({w, h, 68 * unit});
+        icon(settingHelp(Examples[style].label).picture, draw,
+             origin + ImVec2((w - side) / 2, (h - side) / 2), side);
+    }
+    float left = stacked ? origin.x : origin.x + w + pad;
+    float top = stacked ? origin.y + h + gap : p.y + pad;
+    float right = end.x - pad;
+    if (action) {
+        if (ImGui::CalcTextSize(label).x > right - left)
+            label = tr(g.shortTitle());
+        float row = stacked ? top : std::max(top, p.y + (size.y - font * 2 - gap) * .5f);
+        auto fitted = [&](float x, float y, ImU32 color, const char *str) {
+            float scale = std::min(1.f, (right - x) / std::max(1.f, ImGui::CalcTextSize(str).x));
+            draw->AddText(ImGui::GetFont(), font * scale, {x, y + (1 - scale) * font * .5f},
+                          color, str);
+        };
+        fitted(left, row, text, label);
+        float y = row + font + gap;
+        float arrow = font * .29f;
+        draw->AddTriangleFilled({left, y + font * .5f - arrow}, {left + arrow * 1.5f, y + font * .5f},
+                                {left, y + font * .5f + arrow}, accent);
+        fitted(left + font * .85f, y, accent, action);
+    } else {
+        float available = std::max(1.f, right - left);
+        auto measured = ImGui::CalcTextSize(label, nullptr, false, available);
+        float y = (top + end.y - gap - measured.y) * .5f;
+        draw->AddText(ImGui::GetFont(), font, {left + (available - measured.x) * .5f, y},
+                      active ? accent : text, label, nullptr, available);
+        if (active)
+            draw->AddRectFilled({p.x + pad, end.y - 5 * unit}, {right, end.y - border},
+                                accent, border);
+    }
+    draw->PopClipRect();
+    return clicked;
+}
+void App::appearanceOptions() {
+    const int styles[] = {0, 1, 4, 5, 6};
+    int game = exampleGame < 0 ? std::max(0, gameIndex(core.currentId)) : exampleGame;
+    float u = uiUnit(), width = ImGui::GetContentRegionAvail().x, font = ImGui::GetFontSize();
+    const bool shallow = ImGui::GetContentRegionAvail().y < 14 * font;
+    if (!watchActive()) {
+        if (!shallow)
+            ImGui::TextWrapped("%s", tr("Choose an appearance. It replaces the current picture and camera."));
+        if (!shallow || !core.loaded)
+            previewSelector(game);
+        else
+            game = std::max(0, gameIndex(core.currentId));
+    }
+    float gap = ImGui::GetStyle().ItemSpacing.x;
+    int columns = watchActive() ? 1 : width >= 35 * font ? 5 : width >= 25 * font ? 3 : 1;
+    float card = std::floor((width - (columns - 1) * gap) / columns);
+    float height = columns == 1 ? 2 * font + 24 * u : (card - 18 * u) * 9 / 16 + font * 2 + 17 * u;
+    if (shallow && columns > 1)
+        height = std::min(height, std::max(2 * font + 20 * u, ImGui::GetContentRegionAvail().y - gap));
+    for (int i = 0; i < IM_ARRAYSIZE(styles); ++i) {
+        ImGui::PushID(i);
+        if (i % columns)
+            ImGui::SameLine();
+        const auto &preset = Examples[styles[i]];
+        bool active = settings.view == preset.view && settings.volumeMode == preset.volume;
+        if (watchActive()) {
+            const int stops[] = {1000, 780, 0, 620, 620};
+            active = settings.watchZoom == stops[i] && settings.volumeMode == preset.volume;
+        }
+        bool clicked = false;
+        if (watchActive()) {
+            if (active)
+                ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(34, 110, 86, 255));
+            clicked = button(preset.label, nullptr, {-1, 36});
+            if (active)
+                ImGui::PopStyleColor();
+        } else {
+            clicked = previewButton(game, styles[i], tr(preset.label), {card, height}, active);
+            control(preset.label);
+        }
+        if (clicked && !guideOpen && guideRequested.empty()) {
+            settings.applyAppearance(Appearance(i));
+            volumeView = {};
+            watchZoomAt = 0;
+            lastCompose = ~uint64_t(0);
+            exampleStyle = styles[i];
+            persistOptions("Appearance applied.");
+        }
+        ImGui::PopID();
+    }
+}
 void App::exampleGallery() {
     static_assert(std::size(Examples) == ExampleCount);
     if (!ImGui::CollapsingHeader(tr("Actual game captures")))
         return;
     int game = exampleGame < 0 ? std::max(0, gameIndex(core.currentId)) : exampleGame;
-    ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##example-game", games()[game].title.c_str())) {
-        for (int i = 0; i < int(games().size()); ++i)
-            if (ImGui::Selectable(games()[i].title.c_str(), i == game))
-                exampleGame = game = i;
-        ImGui::EndCombo();
-    }
+    if (watchActive() || (core.loaded && ImGui::GetWindowHeight() <
+                         14 * ImGui::GetFontSize() + ImGui::GetFrameHeightWithSpacing()))
+        previewSelector(game);
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##example-mode", tr(Examples[exampleStyle].label))) {
         for (int i = 0; i < int(std::size(Examples)); ++i)

@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.13.1
+# Mario Compilation Ultra 0.14.0
 
 PC向けの使いやすい画面と実験的な拡張表示を備えたローカルSNESコレクションです。Super FXを含むカートリッジの動作はSnes9xが再現します。全作品を逆コンパイルしたものではありません。
 
-[ダウンロードとデスクトップからの起動](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.13.1) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[ダウンロードとデスクトップからの起動](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.14.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## ダウンロードとデスクトップからの起動
 
@@ -26,6 +26,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Windows.ps1
 # Linux
 sh ./Install-Linux.sh
 ```
+
+ゲームを選ぶと起動し、プレイ中のゲームをもう一度選ぶと再開します。画面設定では同じ場面の5つの表示を比較できます。「基本」ではよく使う項目を調整できます。プリセットを試す前に「詳細」で設定をプロフィールに保存してください。6本を登録した後は、一覧の下の「カートリッジ」から別のファイルを追加できます。
 
 ![コレクション](screenshots/0.png)
 
@@ -53,7 +55,7 @@ sh ./Install-Linux.sh
 
 コレクション画面ですべての設定を初期化できます。設定ページごとの初期化もできます。カートリッジとセーブデータは保持されます。新規プロファイルはオリジナルの2D表示で開きます。
 
-## 詳細設定を開く
+## 基本 · 詳細
 
 外観を選ぶと、現在の画面とカメラの設定が置き換わります。
 
@@ -87,15 +89,15 @@ sh ./Install-Linux.sh
 
 ## Androidスマートフォンとタブレット
 
-[Androidスマートフォンとタブレット](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Android-public.apk)
+[Androidスマートフォンとタブレット](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk)
 
 ## 時計の表示
 
-[時計の表示](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Wear-public.apk) · [図解設定ガイド](SETTINGS.md)
+[時計の表示](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Wear-public.apk) · [図解設定ガイド](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## 操作
 
@@ -167,7 +169,7 @@ View/Back: 設定 · LT: 巻き戻し · RT: Select<br>
 
 ![Quest VR / AR](screenshots/6.png)
 
-## 配布パッケージと検証 · 0.13.1
+## 配布パッケージと検証 · 0.14.0
 
 全体マップではカメラが動いても地形が表示されます。タッチ操作では親指をYからBへ滑らせると、走りながらジャンプできます。Mac版は実験版です。Questと腕時計の実機でのプレイは未検証です。
 

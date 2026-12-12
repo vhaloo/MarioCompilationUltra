@@ -1,5 +1,13 @@
 # Releases
 
+## 0.14.0
+
+- Play directly from the collection or resume the running game. Local screenshots illustrate both the library and five presets. Simple and Advanced are always one tap apart in settings. Camera settings now work in Simple mode.
+- Correct the Wear OS game names and keep them bound to cartridge identifiers. Flat zoom skips the lens mesh. The watch reduces the projection grid under sustained pressure while keeping touch targets unchanged.
+- Present directly to the window during play. F12 captures before presentation. Clean overviews and volume scenes skip unused camera transfers. The renderer updates only changed regions of voxel and status textures and retries a failed upload in full.
+- Respond to sustained overload in six samples, retain headroom for input, and restore detail gradually. The Quest preview shares indexed geometry between eyes while sorting transparent faces separately.
+- Keep the application state off the small default Windows thread stack. Add checks for controller resume, screenshots, watch labels, adaptive lens geometry and indexed rendering.
+
 ## 0.13.1
 
 On phones and tablets, Automatic orientation now respects Android’s rotation lock. Unlock rotation to follow the device, or choose portrait or landscape in the game. All ten manuals explain the available rewind memory settings and the live timer.

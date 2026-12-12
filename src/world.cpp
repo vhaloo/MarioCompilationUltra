@@ -444,7 +444,7 @@ void World::prepareGraphics(const Core &c, const Scene &s, bool terrain) {
                       !std::equal(v.vram.begin() + base, v.vram.begin() + base + bytes,
                                   graphicsVram.begin() + base))) ||
                     (paletteChanged && !std::equal(v.palette.begin() + palette,
-                                                   v.palette.begin() + palette + (1 << depth),
+                                                   v.palette.begin() + palette + (size_t(1) << depth),
                                                    graphicsPalette.begin() + palette))) {
                     sameGraphics = false;
                     break;

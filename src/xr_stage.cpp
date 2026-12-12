@@ -359,17 +359,23 @@ struct VolumeVertex {
 };
 static_assert(sizeof(VolumeVertex) == 16);
 using VolumeVertices = std::vector<VolumeVertex>;
+// Both eyes use the same positions. Opaque faces reuse a growing index buffer.
+// Transparent faces only change the order of indices when the eye order differs.
+using FaceOrder = std::vector<std::pair<float, size_t>>;
 struct VolumeStream {
-    GLuint vao = 0, buffer = 0;
+    GLuint vao = 0, buffer = 0, elements = 0;
     GLsizei count = 0;
-    void upload(const VolumeVertices &vertices) {
-        count = GLsizei(vertices.size());
+    std::vector<std::array<GLuint, 6>> indices;
+    void upload(const VolumeVertices &vertices, bool sorted = false) {
+        count = GLsizei(vertices.size() / 4 * 6);
         if (!count)
             return;
         if (!vao) {
             glGenVertexArrays(1, &vao);
             glGenBuffers(1, &buffer);
+            glGenBuffers(1, &elements);
             glBindVertexArray(vao);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, elements);
             glBindBuffer(GL_ARRAY_BUFFER, buffer);
             glEnableVertexAttribArray(0);
             glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(VolumeVertex), nullptr);
@@ -380,20 +386,52 @@ struct VolumeStream {
             glBindBuffer(GL_ARRAY_BUFFER, buffer);
         glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(VolumeVertex), vertices.data(),
                      GL_STREAM_DRAW);
+        if (!sorted && indices.size() < vertices.size() / 4) {
+            size_t old = indices.size();
+            indices.resize(std::max(vertices.size() / 4, old + old / 2));
+            for (size_t i = old; i < indices.size(); ++i)
+                indices[i] = quad(i);
+            sendIndices(GL_STATIC_DRAW);
+        }
+    }
+    static std::array<GLuint, 6> quad(size_t face) {
+        GLuint a = GLuint(face * 4);
+        return {{a, a + 1, a + 2, a, a + 2, a + 3}};
+    }
+    void sendIndices(GLenum usage) {
+        glBindVertexArray(vao);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(indices[0]), indices.data(),
+                     usage);
+    }
+    void sortForEye(const FaceOrder &order) {
+        bool changed = indices.size() != order.size();
+        indices.resize(order.size());
+        for (size_t i = 0; i < order.size(); ++i) {
+            auto face = quad(order[i].second);
+            if (indices[i] != face) {
+                indices[i] = face;
+                changed = true;
+            }
+        }
+        if (changed)
+            sendIndices(GL_STREAM_DRAW);
     }
     void draw() const {
         if (count) {
             glBindVertexArray(vao);
-            glDrawArrays(GL_TRIANGLES, 0, count);
+            glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_INT, nullptr);
         }
     }
     void clear() {
+        if (elements)
+            glDeleteBuffers(1, &elements);
         if (buffer)
             glDeleteBuffers(1, &buffer);
         if (vao)
             glDeleteVertexArrays(1, &vao);
-        buffer = vao = 0;
+        buffer = elements = vao = 0;
         count = 0;
+        indices.clear();
     }
 };
 } // namespace
@@ -419,8 +457,8 @@ struct XrStageRenderer::Impl {
     Mesh remoteMesh, insetFurniture, insetScreen, cube;
     Mesh volumeHud;
     VolumeStream volumeMesh, volumeAlpha;
-    std::vector<std::array<VolumeVertex, 6>> volumeAlphaQuads;
-    std::vector<std::pair<float, size_t>> volumeAlphaOrder;
+    FaceOrder volumeAlphaOrder;
+    std::vector<uint32_t> previousHud;
     VolumeVertices volumeVertices, volumeAlphaVertices;
     GLuint volumeHudImage = 0;
     int volumeHudW = 0, volumeHudH = 0;
@@ -984,7 +1022,7 @@ struct XrStageRenderer::Impl {
         if (volumetric && volumeLayout != volumeKey) {
             Vertices hud;
             volumeVertices.clear();
-            volumeAlphaQuads.clear();
+            volumeAlphaVertices.clear();
             const auto &scene = *content.volume;
             const auto &camera = scene.camera;
             float unit = 1 / std::max(1.f, camera.width);
@@ -1001,12 +1039,8 @@ struct XrStageRenderer::Impl {
                 // so face normals and hardware back-face culling still agree.
                 auto a = pt(f.points[0]), b = pt(f.points[3]), c = pt(f.points[2]),
                      d = pt(f.points[1]);
-                const std::array<VolumeVertex, 6> vertices{
-                    {{a, col}, {b, col}, {c, col}, {a, col}, {c, col}, {d, col}}};
-                if (col[3] == 255)
-                    volumeVertices.insert(volumeVertices.end(), vertices.begin(), vertices.end());
-                else
-                    volumeAlphaQuads.push_back(vertices);
+                auto &stream = col[3] == 255 ? volumeVertices : volumeAlphaVertices;
+                stream.insert(stream.end(), {{a, col}, {b, col}, {c, col}, {d, col}});
             }
             float physicalWidth = std::max(.5f, physicalVoxelWidth(s, mode, camera));
             float hudScale = std::min(1.f, 1.2f / physicalWidth);
@@ -1035,26 +1069,31 @@ struct XrStageRenderer::Impl {
                 }
             }
             volumeMesh.upload(volumeVertices);
+            volumeAlpha.upload(volumeAlphaVertices, true);
             volumeHud.upload(hud);
-            if (!volumeHudImage)
-                glGenTextures(1, &volumeHudImage);
-            glBindTexture(GL_TEXTURE_2D, volumeHudImage);
-            rgbaScratch.resize(scene.hudPixels.size());
-            for (size_t i = 0; i < rgbaScratch.size(); ++i) {
-                uint32_t p = scene.hudPixels[i];
-                rgbaScratch[i] = (p & 0xff00ff00) | ((p >> 16) & 255) | ((p & 255) << 16);
+            if (!volumeHudImage || volumeHudW != content.nativeWidth ||
+                volumeHudH != content.nativeHeight || previousHud != scene.hudPixels) {
+                previousHud = scene.hudPixels;
+                if (!volumeHudImage)
+                    glGenTextures(1, &volumeHudImage);
+                glBindTexture(GL_TEXTURE_2D, volumeHudImage);
+                rgbaScratch.resize(scene.hudPixels.size());
+                for (size_t i = 0; i < rgbaScratch.size(); ++i) {
+                    uint32_t p = scene.hudPixels[i];
+                    rgbaScratch[i] = (p & 0xff00ff00) | ((p >> 16) & 255) | ((p & 255) << 16);
+                }
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+                if (volumeHudW != content.nativeWidth || volumeHudH != content.nativeHeight)
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, content.nativeWidth, content.nativeHeight,
+                                 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaScratch.data());
+                else
+                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, content.nativeWidth, content.nativeHeight,
+                                    GL_RGBA, GL_UNSIGNED_BYTE, rgbaScratch.data());
+                volumeHudW = content.nativeWidth;
+                volumeHudH = content.nativeHeight;
+                textureParameters();
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             }
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-            if (volumeHudW != content.nativeWidth || volumeHudH != content.nativeHeight)
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, content.nativeWidth, content.nativeHeight,
-                             0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaScratch.data());
-            else
-                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, content.nativeWidth, content.nativeHeight,
-                                GL_RGBA, GL_UNSIGNED_BYTE, rgbaScratch.data());
-            volumeHudW = content.nativeWidth;
-            volumeHudH = content.nativeHeight;
-            textureParameters();
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
             volumeLayout = volumeKey;
         }
         GLuint backdropImage =
@@ -1188,9 +1227,8 @@ struct XrStageRenderer::Impl {
                 glFrontFace(GL_CCW);
                 draw(volumeMesh, volumeModel, 7);
                 volumeAlphaOrder.clear();
-                volumeAlphaVertices.clear();
-                for (size_t j = 0; j < volumeAlphaQuads.size(); ++j) {
-                    const auto &q = volumeAlphaQuads[j];
+                for (size_t j = 0; j < volumeAlphaVertices.size() / 4; ++j) {
+                    const auto *q = volumeAlphaVertices.data() + j * 4;
                     V3 center{(q[0].position.x + q[2].position.x) * .5f,
                               (q[0].position.y + q[2].position.y) * .5f,
                               (q[0].position.z + q[2].position.z) * .5f};
@@ -1205,12 +1243,8 @@ struct XrStageRenderer::Impl {
                 std::sort(volumeAlphaOrder.begin(), volumeAlphaOrder.end(), [](auto a, auto b) {
                     return a.first == b.first ? a.second < b.second : a.first > b.first;
                 });
-                for (auto entry : volumeAlphaOrder) {
-                    auto &q = volumeAlphaQuads[entry.second];
-                    volumeAlphaVertices.insert(volumeAlphaVertices.end(), q.begin(), q.end());
-                }
-                if (!volumeAlphaVertices.empty()) {
-                    volumeAlpha.upload(volumeAlphaVertices);
+                if (!volumeAlphaOrder.empty()) {
+                    volumeAlpha.sortForEye(volumeAlphaOrder);
                     glDepthMask(GL_FALSE);
                     draw(volumeAlpha, volumeModel, 7);
                     glDepthMask(GL_TRUE);
@@ -1379,6 +1413,8 @@ struct XrStageRenderer::Impl {
         volumeMesh.clear();
         volumeAlpha.clear();
         volumeHud.clear();
+        previousHud.clear();
+        volumeLayout = {};
         if (volumeHudImage)
             glDeleteTextures(1, &volumeHudImage);
         if (nativeTexture)

@@ -87,12 +87,15 @@ SDL_FPoint WatchLens::project(float u, float v) const {
             by + (height * .5f + float(dy * gain) * radius - by) * blend};
 }
 bool WatchLens::prepare(int w, int h, float imageAspect, float strength, bool isRound,
-                        WatchCurve shape) {
+                        WatchCurve shape, int pressure) {
     if (w <= 0 || h <= 0)
         return false;
     imageAspect = std::isfinite(imageAspect) && imageAspect > 0 ? imageAspect : 256.f / 224;
     strength = std::isfinite(strength) ? std::clamp(strength, 0.f, 1.f) : 0;
-    if (width == w && height == h && aspect == imageAspect && amount == strength &&
+    // At the flat crown stop only two opposite corners are sampled. Under
+    // pressure thin the projection grid, never the source game or touch UI.
+    int n = strength == 0 ? 0 : pressure >= 4 ? 14 : pressure >= 2 ? 18 : 24;
+    if (grid == n && width == w && height == h && aspect == imageAspect && amount == strength &&
         round == isRound && curve == shape && !vertices.empty())
         return false;
     width = w;
@@ -101,7 +104,16 @@ bool WatchLens::prepare(int w, int h, float imageAspect, float strength, bool is
     amount = strength;
     round = isRound;
     curve = shape;
-    constexpr int n = 24, side = n + 1;
+    if (grid != n)
+        indices.clear();
+    grid = n;
+    if (n == 0) {
+        vertices.resize(2);
+        vertices.front().position = project(0, 0);
+        vertices.back().position = project(1, 1);
+        return true;
+    }
+    int side = n + 1;
     vertices.resize(side * side);
     for (int y = 0; y <= n; ++y)
         for (int x = 0; x <= n; ++x) {
@@ -118,8 +130,10 @@ bool WatchLens::prepare(int w, int h, float imageAspect, float strength, bool is
     return true;
 }
 bool WatchLens::draw(SDL_Renderer *r, SDL_Texture *texture, int w, int h, float imageAspect,
-                     float strength, bool isRound, WatchCurve shape) {
-    prepare(w, h, imageAspect, strength, isRound, shape);
+                     float strength, bool isRound, WatchCurve shape, int pressure) {
+    if (w <= 0 || h <= 0)
+        return false;
+    prepare(w, h, imageAspect, strength, isRound, shape, pressure);
     if (vertices.empty() || !texture)
         return false;
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);

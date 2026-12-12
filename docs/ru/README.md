@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.13.1
+# Mario Compilation Ultra 0.14.0
 
 Локальная коллекция SNES с адаптивным интерфейсом для ПК и экспериментальными расширенными видами. Snes9x эмулирует картриджи, включая Super FX. Проект не заявляет о декомпиляции всех игр.
 
-[Загрузка и запуск с рабочего стола](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.13.1) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Загрузка и запуск с рабочего стола](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.14.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Загрузка и запуск с рабочего стола
 
@@ -26,6 +26,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Windows.ps1
 # Linux
 sh ./Install-Linux.sh
 ```
+
+Выберите игру для запуска. Повторный выбор текущей игры продолжает партию. В настройках экрана можно сравнить пять вариантов одной сцены. Режим «Просто» показывает основные параметры. В разделе «Детали» сохраните профиль перед сменой стиля. Когда доступны все шесть игр, для импорта откройте «Картриджи» под списком игр.
 
 ![Коллекция](screenshots/0.png)
 
@@ -53,7 +55,7 @@ sh ./Install-Linux.sh
 
 В коллекции можно сбросить все настройки. У каждой страницы есть свой сброс. Картриджи и сохранения остаются. Новый профиль открывается в исходном режиме 2D.
 
-## Открыть расширенные настройки
+## Просто · Детали
 
 Выберите оформление. Оно заменит текущие настройки изображения и камеры.
 
@@ -87,15 +89,15 @@ sh ./Install-Linux.sh
 
 ## Телефоны и планшеты Android
 
-[Телефоны и планшеты Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Android-public.apk)
+[Телефоны и планшеты Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk)
 
 ## Вид на часах
 
-[Вид на часах](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Wear-public.apk) · [Настройки с иллюстрациями](SETTINGS.md)
+[Вид на часах](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Wear-public.apk) · [Настройки с иллюстрациями](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## Управление
 
@@ -167,7 +169,7 @@ View/Back: настройки · LT: перемотка · RT: Select<br>
 
 ![Quest VR / AR](screenshots/6.png)
 
-## Пакеты и проверка · 0.13.1
+## Пакеты и проверка · 0.14.0
 
 На полной карте местность остаётся видимой под движущейся камерой. На сенсорном экране проведите большим пальцем от Y к B, чтобы прыгнуть на бегу. Версии для Mac экспериментальные. Игра на реальных гарнитурах Quest и часах пока не проверена.
 

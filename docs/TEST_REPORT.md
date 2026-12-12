@@ -1,5 +1,31 @@
 # Validation report
 
+## 0.14.0
+
+### Coverage and limits
+
+The Windows release build passed ten CTest suites including 94 input and interface checks. The tests exercise first-press controller resume in a partial library, screenshots during direct presentation, renderer recovery, adaptive quality, state restore and watch title mapping. The controller fixture is virtual. A gameplay session on the physical watch, a physical Quest session and interactive macOS play remain unverified. Both Mac packages are experimental.
+
+The Windows replay suite used six local games. For each, it compared 311 rendering results per pass, including camera angles, state restoration, rewind and replay. Imports, saved states and gameplay images stay outside the public distribution.
+
+| Local check | Coverage | Result |
+| --- | ---: | --- |
+| Original and Lost Levels | 94 entrance requests | 86 decoded entries exercised across views |
+| Second adventure | 115 map definitions | No geometry failures |
+| Third adventure | 210 parser cases | 210 expanded, zero mismatches |
+| World | 512 room identifiers | 488 expanded, 26 with two terrain layers, zero checked pixel mismatches |
+| Island | 222 room identifiers | 217 expanded, zero reported failures |
+
+The 86 classic entries, 512 World identifiers and 222 Island identifiers gave 820 test scenes and 12,300 view and depth combinations. They included 354 intentional flat fallbacks for unsupported projections. All 820 checks preserved both native pixels and machine state. These automated checks include repeated room identifiers and special arenas. They do not demonstrate a manual playthrough of every level.
+
+### Rendering checks
+
+A paired software-renderer run compared the 0.13.1 and 0.14.0 rendering paths using seven workloads in each of six games. All 42 final RGB images and native frame checksums matched. Counted texture bytes fell by 91.6% in relief, 92.1% in voxels and 99.1% in the 3D map workload. The figures apply to these specific 96-frame sequences, with close-ups disabled and the same input script in both versions. They measure transfer volume only. Frame timings varied under concurrent workstation load, so these tests cannot establish a sustained 60 fps on every device.
+
+OpenGL ES 3.2 on a desktop GPU passed 42 shader checks. The indexed quad test compares both flat and curved output byte for byte with six-vertex triangles. The opaque vertex stream uses 64 bytes per face instead of 96, with a reusable index buffer. Transparent faces keep a separate depth order for each eye. Real headset thermal limits and frame pacing remain unmeasured.
+
+The ROM-free interface suite covers ten languages, seven desktop pages, six phone/tablet sections plus the advanced screen editor, round and square watch layouts, and illustrated help. Each public guide uses menus captured without a cartridge. Real scene previews are generated locally.
+
 ## 0.13.1
 
 This patch changes Android’s automatic orientation policy and the localized guides. It uses the same emulation, rewind and terrain implementation as 0.13.0. On a phone or tablet, the orientation check holds the system rotation lock, changes the simulated accelerometer, then unlocks rotation and checks that the same running game changes aspect ratio.

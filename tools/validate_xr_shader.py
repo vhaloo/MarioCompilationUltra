@@ -59,8 +59,12 @@ def main():
   for n in ['vp','model']:matrix(at(n),1,0,identity)
  draw=gl('glDrawArrays',None,U,I,I);clear=gl('glClear',None,U);finish=gl('glFinish',None);read=gl('glReadPixels',None,I,I,I,I,U,U,P)
  gl('glClearColor',None,F,F,F,F)(.03,.04,.07,1)
- def capture():
-  clear(0x4000);draw(4,0,6);data=(C.c_ubyte*(width*height*4))();read(0,0,width,height,0x1908,0x1401,data);return Image.frombytes('RGBA',(width,height),bytes(data))
+ elements=gl('glDrawElements',None,U,I,U,P)
+ def capture(indexed=False):
+  clear(0x4000)
+  if indexed:elements(4,6,0x1405,None)
+  else:draw(4,0,6)
+  data=(C.c_ubyte*(width*height*4))();read(0,0,width,height,0x1908,0x1401,data);return Image.frombytes('RGBA',(width,height),bytes(data))
  records=[];maximum=0
  for kind in range(7):
   for crt in range(4) if kind==2 else [0]:
@@ -103,6 +107,16 @@ def main():
  assert curved.getpixel(center)==flat.getpixel(center) and all(abs(x-y)<=1 for x,y in zip(curved.getpixel(edge)[:3],[8,10,18]))
  assert gl('glGetError',U)()==0
  records.append(dict(kind=7,curved_vertex_projection=True))
+ # The two triangles must produce the same pixels on a flat and a curved wall.
+ quad=(Packed*4)(packed[0],packed[1],packed[2],packed[5])
+ indices=(U*6)(0,1,2,0,2,3)
+ gl('glBufferData',None,U,C.c_ssize_t,P,U)(0x8892,C.sizeof(quad),quad,0x88e0)
+ ib=U();gl('glGenBuffers',None,I,C.POINTER(U))(1,C.byref(ib));gl('glBindBuffer',None,U,U)(0x8893,ib)
+ gl('glBufferData',None,U,C.c_ssize_t,P,U)(0x8893,C.sizeof(indices),indices,0x88e4)
+ assert capture(True).tobytes()==curved.tobytes()
+ setup(current,7,0,0,0,1)
+ assert capture(True).tobytes()==flat.tobytes() and gl('glGetError',U)()==0
+ records.append(dict(kind=7,indexed_quad_pixels_equal=True,stream_bytes_per_face=C.sizeof(quad)))
  gl('glBindVertexArray',None,U)(vao)
  times={'baseline':[],'efficient':[]}
  for _ in range(5):

@@ -77,26 +77,23 @@ void App::watchMenu() {
         watchScrollPending = 0;
     }
     if (tab == 0) {
-        static const char *names[] = {"SMB 1", "Lost Levels",       "SMB 2",
-                                      "SMB 3", "Super Mario World", "Yoshi's Island"};
-        static const ImVec4 accents[] = {{.96f, .48f, .42f, 1}, {.95f, .70f, .36f, 1},
-                                         {.50f, .79f, .97f, 1}, {.94f, .81f, .40f, 1},
-                                         {.42f, .84f, .65f, 1}, {.78f, .67f, .98f, 1}};
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 18 * unit);
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, unit);
-        int index = 0;
         for (const auto &game : games()) {
             ImGui::PushID(game.id.c_str());
-            bool available = gameAvailable(game.id);
+            bool resume = core.loaded && core.currentId == game.id;
+            bool available = resume || gameAvailable(game.id);
             ImGui::BeginDisabled(!available);
-            const ImVec4 accent = settings.highContrast ? ImVec4(1, 1, 1, 1) : accents[index];
+            const ImVec4 accent = settings.highContrast ? ImVec4(1, 1, 1, 1) :
+                ImGui::ColorConvertU32ToFloat4(IM_COL32((game.colour >> 16) & 255,
+                    (game.colour >> 8) & 255, game.colour & 255, 255));
             const ImVec4 base(.045f, .075f, .11f, 1);
             ImGui::PushStyleColor(ImGuiCol_Border, ImLerp(base, accent, .8f));
-            ImGui::PushStyleColor(ImGuiCol_Button, ImLerp(base, accent, .15f));
+            ImGui::PushStyleColor(ImGuiCol_Button, ImLerp(base, accent, resume ? .35f : .15f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImLerp(base, accent, .29f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImLerp(base, accent, .38f));
-            if (ImGui::Button(tr(names[index++]), {-1, 40 * unit}))
-                request(3, 0, game.id);
+            if (ImGui::Button(tr(game.shortTitle()), {-1, 40 * unit}))
+                selectGame(game);
             ImGui::PopStyleColor(4);
             ImGui::EndDisabled();
             ImGui::PopID();
@@ -177,7 +174,7 @@ void App::watchOptions() {
         if (settings.volumeMode == 2)
             tick("Rounded voxel shapes", settings.volumeRound);
         if (button("Center volume camera"))
-            volumeView = {};
+            centerVolume();
     }
     int percentage = settings.watchZoom / 10;
     if (slider("Watch zoom", percentage, 0, 100, "%d%%"))

@@ -1,4 +1,5 @@
 #include "app.h"
+#include <memory>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -147,7 +148,8 @@ int run(const std::vector<std::string> &args, fs::path &restart,
             timeline.emplace(frame, std::make_pair(cmd, val));
         }
     }
-    App app(o, data);
+    auto instance = std::make_unique<App>(o, data);
+    App &app = *instance;
     app.init();
 #ifdef MCU_QUEST
     QuestPresentation xr(app);
@@ -215,7 +217,7 @@ int run(const std::vector<std::string> &args, fs::path &restart,
         xr.endFrame();
 #else
         if (o.realtime || i % 8 == 0 || render || app.capturingExamples() || i == o.frames - 1)
-            app.render();
+            app.render(!captures.empty());
 #endif
         for (auto &p : captures)
             app.capture(fs::u8path(p));
@@ -227,7 +229,7 @@ int run(const std::vector<std::string> &args, fs::path &restart,
         }
     }
 #ifndef MCU_QUEST
-    app.render();
+    app.render(!o.capture.empty());
 #endif
     if (!o.capture.empty())
         app.capture(fs::u8path(o.capture));

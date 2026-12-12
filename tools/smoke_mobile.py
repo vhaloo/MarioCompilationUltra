@@ -12,7 +12,11 @@ def main():
         folder=args.out/f'{w}x{h}';folder.mkdir(parents=True,exist_ok=True)
         commands=[]
         for index in range(70):
-            commands += [(index*3,f'language {index//7}'),(index*3,f'tab {index%7}'),(index*3+2,f'capture {(folder/f"{index}.bmp").resolve().as_posix()}')]
+            # Six handheld pages and the advanced picture editor. XR has its own APK.
+            tab = index % 7
+            commands += [(index*3, f'language {index//7}'), (index*3, f'advanced {int(tab == 6)}'),
+                         (index*3, f'tab {1 if tab == 6 else tab}'),
+                         (index*3+2,f'capture {(folder/f"{index}.bmp").resolve().as_posix()}')]
         script=folder/'ui.timeline';script.write_text('\n'.join(f'{f} {c}' for f,c in commands),encoding='utf8')
         r=subprocess.run([str(args.exe.resolve()),'--headless','--software','--menu','--mobile-preview','--mobile-density',str(density),'--mobile-insets','12,48,8,36','--size',f'{w}x{h}','--frames','210','--data-dir',str(folder.resolve()),'--script',str(script.resolve()),'--report',str((folder/'report.json').resolve())],env=env,capture_output=True,timeout=240)
         assert r.returncode==0,r.stderr.decode(errors='replace')

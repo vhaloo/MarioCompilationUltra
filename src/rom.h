@@ -16,6 +16,14 @@ struct Game {
     std::string id, title, description;
     int selector;
     uint32_t colour;
+    // The compact label travels with its game, including after reordering.
+    const char *shortTitle() const {
+        if (id == "smb1") return "SMB 1";
+        if (id == "smb2") return "SMB 2";
+        if (id == "smb3") return "SMB 3";
+        if (id == "lostlevels") return "Lost Levels";
+        return title.c_str();
+    }
 };
 const std::array<Game, 6> &games();
 const Game *gameById(const std::string &);

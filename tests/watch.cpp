@@ -72,6 +72,17 @@ int main() {
         }
         check(smooth == 1, "Zoom easing reaches its endpoint without drift");
         WatchLens lens;
+        lens.prepare(438, 438, 1.f, 0.f, true, WatchCurve::Flat);
+        check(lens.vertexCount() == 2, "Flat zoom needs no tessellation");
+        for (int pressure : {0, 2, 4, 5, 1, 0}) {
+            lens.prepare(438, 438, 1.f, 1.f, true, WatchCurve::Edge, pressure);
+            auto center = lens.project(.5f, .5f);
+            size_t side = pressure >= 4 ? 15 : pressure >= 2 ? 19 : 25;
+            check(lens.vertexCount() == side * side && center.x == 219 && center.y == 219,
+                  "Adaptive lens preserves the watch center through quality changes");
+            check(!lens.prepare(438, 438, 1.f, 1.f, true, WatchCurve::Edge, pressure),
+                  "Stable pressure reuses the projection");
+        }
         for (auto curve :
              {WatchCurve::Flat, WatchCurve::Gentle, WatchCurve::Edge, WatchCurve::Fisheye}) {
             float previous = 1;

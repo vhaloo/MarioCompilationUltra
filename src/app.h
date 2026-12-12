@@ -89,7 +89,9 @@ class App {
     double framePressureMs = 0;
     uint64_t sceneRebuilds = 0, sceneReuses = 0, textureUploads = 0;
     uint64_t textureUploadBytes = 0;
-    TextureDamage nativeDamage, worldDamage;
+    TextureDamage nativeDamage, worldDamage, hudDamage, voxelDamage;
+    std::vector<fs::path> pendingCaptures;
+    bool uploadChanges(SDL_Texture *, TextureDamage &, int, int, const std::vector<uint32_t> &);
     uint64_t canvasVersion = 0, nativeContentVersion = 0, worldContentVersion = 0;
     uint64_t nativeVersion = ~uint64_t(0), backdropVersion = ~uint64_t(0);
     std::array<double, 23> compositionKey{};
@@ -105,6 +107,18 @@ class App {
     void menuUi();
     void libraryUi();
     void optionsUi();
+    void optionContent();
+    void centerVolume();
+    void importControls();
+    void chooseCartridge();
+    void selectGame(const Game &);
+    void previewSelector(int &game);
+    SDL_Texture *exampleTexture(int game, int style);
+    bool previewButton(int game, int style, const char *label, ImVec2 size, bool active,
+                       const char *action = nullptr);
+    int sectionCount() const { return mobileActive() ? 6 : 7; }
+    mutable std::map<fs::path, std::pair<uint64_t, bool>> fileStatus;
+    bool fileAvailable(const fs::path &) const;
     void browserUi();
     void dialogs();
     SoftwareUpdates updates;
@@ -220,7 +234,7 @@ class App {
     void input();
     bool moveVolumeCamera(float x, float y, bool pan, float seconds);
     void tick();
-    void render();
+    void render(bool retainFrame = true);
     void finishFrame(double workMs, double gpuMs, double budgetMs);
     float resolutionScale() const { return settings.adaptiveResolution ? resolution.scale() : 1.f; }
     void toggleMenu();

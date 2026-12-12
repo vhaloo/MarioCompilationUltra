@@ -65,6 +65,23 @@ int main() {
                       "Native conversion is bit exact for every 16 bit value");
             }
         }
+        AdaptiveResolution emergency;
+        for (int run = 0; run < 3; ++run) {
+            for (int i = 0; i < 4; ++i)
+                emergency.observe(4, 20, 16.);
+            emergency.observe(4, 4, 16.);
+            if (run == 0)
+                check(emergency.level() == 0, "Brief pressure does not trigger an emergency drop");
+        }
+        emergency.reset();
+        for (int i = 0; i < 6; ++i)
+            emergency.observe(4, 19, 1000. / 90.);
+        check(emergency.level() == 1, "Sustained XR GPU overload reacts in six samples");
+        for (int i = 0; i < 18; ++i)
+            emergency.observe(22, 4, 1000. / 60.);
+        check(emergency.level() == 2, "Long CPU overload can escape a slow cooldown");
+        emergency.observe(4, 5, 1000. / 60., false);
+        check(emergency.level() == 0, "Disabling automatic quality clears overload history");
         AdaptiveResolution a;
         for (int i = 0; i < 300; ++i)
             a.observe(5, 4, 1000. / 60);

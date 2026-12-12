@@ -13,7 +13,7 @@ MobileLayout watchLayout(int width, int height, float density, bool leftHanded, 
 // Independent square-to-disc projection inspired by OrbitEmu's display behavior.
 // Only the game texture is warped; controls and text retain their geometry.
 class WatchLens {
-    int width = 0, height = 0;
+    int width = 0, height = 0, grid = -1;
     float amount = -1, aspect = 0;
     bool round = true;
     WatchCurve curve = WatchCurve::Fisheye;
@@ -22,9 +22,9 @@ class WatchLens {
 
   public:
     bool prepare(int w, int h, float imageAspect, float strength, bool isRound = true,
-                 WatchCurve shape = WatchCurve::Fisheye);
+                 WatchCurve shape = WatchCurve::Fisheye, int pressure = 0);
     bool draw(SDL_Renderer *, SDL_Texture *, int w, int h, float imageAspect, float strength,
-              bool isRound = true, WatchCurve shape = WatchCurve::Fisheye);
+              bool isRound = true, WatchCurve shape = WatchCurve::Fisheye, int pressure = 0);
     SDL_FPoint project(float u, float v) const;
     size_t vertexCount() const { return vertices.size(); }
 };

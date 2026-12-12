@@ -1,4 +1,5 @@
 #include "app.h"
+#include <memory>
 #include <imgui_internal.h>
 #include <atomic>
 #include <iostream>
@@ -32,7 +33,8 @@ void testSoftwarePrompt(const fs::path &data) {
         Options o;
         o.headless = o.software = o.menu = true;
         o.locale = "fr";
-        App app(o, data);
+        auto instance = std::make_unique<App>(o, data);
+        App &app = *instance;
         app.init();
         app.softwareEnabled = true;
         app.focused = true;

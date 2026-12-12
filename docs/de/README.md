@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.13.1
+# Mario Compilation Ultra 0.14.0
 
 Lokale SNES-Sammlung mit anpassbarer PC-Oberfläche und experimentellen Weltansichten. Snes9x emuliert die Module einschließlich Super FX. Eine vollständige Dekompilierung aller Spiele wird nicht behauptet.
 
-[Download und Start vom Desktop](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.13.1) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Download und Start vom Desktop](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.14.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Download und Start vom Desktop
 
@@ -26,6 +26,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Windows.ps1
 # Linux
 sh ./Install-Linux.sh
 ```
+
+Wähle zum Start ein Spiel aus. Wähle das laufende Spiel erneut, um weiterzuspielen. Vergleiche fünf Ansichten derselben Szene in den Bildschirmeinstellungen. „Einfach“ zeigt die wichtigsten Optionen. Sichere dein Profil unter „Erweitert“, bevor du eine Vorlage ausprobierst. Sind alle sechs Spiele bereit, öffne „Module“ unter der Sammlung, um weitere Dateien zu importieren.
 
 ![Sammlung](screenshots/0.png)
 
@@ -53,7 +55,7 @@ Unter Bildschirm findest du Spielaufnahmen zum Vergleich derselben Szene in mehr
 
 In der Sammlung kannst du alle Einstellungen zurücksetzen. Jede Einstellungsseite hat eine eigene Rücksetzfunktion. Module und Spielstände bleiben erhalten. Ein neues Profil startet in der ursprünglichen 2D-Ansicht.
 
-## Erweiterte Einstellungen öffnen
+## Einfach · Erweitert
 
 Wähle eine Darstellung. Sie ersetzt die aktuellen Bild- und Kameraeinstellungen.
 
@@ -87,15 +89,15 @@ Version 0.8 passt Umgebungsauflösung, Voxelraster, dekorative Aktualisierung un
 
 ## Android-Smartphones und -Tablets
 
-[Android-Smartphones und -Tablets](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Android-public.apk)
+[Android-Smartphones und -Tablets](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk)
 
 ## Uhransicht
 
-[Uhransicht](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Wear-public.apk) · [Illustrierte Einstellungen](SETTINGS.md)
+[Uhransicht](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Wear-public.apk) · [Illustrierte Einstellungen](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.13.1/MarioCompilationUltra-0.13.1-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## Steuerung
 
@@ -167,7 +169,7 @@ Wähle das Modul erneut, wenn die Datei verschoben oder das Laufwerk getrennt wu
 
 ![Quest VR / AR](screenshots/6.png)
 
-## Pakete und Prüfung · 0.13.1
+## Pakete und Prüfung · 0.14.0
 
 Die Gesamtkarte zeigt das Gelände auch unter der bewegten Kamera. Auf dem Touchscreen kannst du den Daumen von Y zu B schieben, um gleichzeitig zu rennen und zu springen. Die Mac-Versionen sind experimentell. Spieltests auf einer echten Quest und einer Uhr stehen noch aus.
 

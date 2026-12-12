@@ -1,4 +1,5 @@
 #include "app.h"
+#include <memory>
 #include <iostream>
 #include <cstring>
 #include <imgui_internal.h>
@@ -48,9 +49,19 @@ int main() {
         o.realtime = false;
         o.menu = true;
         {
-            App a(o, data);
+            auto instance = std::make_unique<App>(o, data);
+            App &a = *instance;
             a.init();
             a.settings.autoResume = false;
+            for (auto &entry : games()) {
+                auto id = entry.id;
+                std::string label = entry.shortTitle();
+                if (id == "smb1" || id == "smb2" || id == "smb3")
+                    check(label == "SMB " + id.substr(3), "Wear buttons launch the named game");
+                else
+                    check(entry.title.find(label) != std::string::npos,
+                          "Compact title matches the same cartridge");
+            }
             auto step = [&] {
                 SDL_JoystickUpdate();
                 a.events();
@@ -118,6 +129,21 @@ int main() {
             check(!a.core.native.empty() &&
                       (a.core.native[a.core.native.size() / 2] & 0xffffff) == 0xff0000,
                   "Synthetic native frame is visible after its startup blanking interval");
+            // Exercise a hotkey on the direct-to-window path after a retained frame.
+            a.settings.noticeSeconds = 0;
+            a.settings.hintOpacity = 0;
+            SDL_Event screenshot{};
+            screenshot.type = SDL_KEYDOWN;
+            screenshot.key.keysym.sym = SDLK_F12;
+            a.pushEvent(screenshot);
+            a.events();
+            a.render(false);
+            check(fs::is_directory(data / "screenshots"), "F12 works without an offscreen target");
+            auto file = *fs::directory_iterator(data / "screenshots");
+            auto *shot = SDL_LoadBMP(file.path().u8string().c_str());
+            check(shot && shot->w == a.drawableWidth && shot->h == a.drawableHeight,
+                  "Before-present capture keeps the full drawable");
+            SDL_FreeSurface(shot);
             auto pausedFrame = a.core.frame;
             auto pausedNative = a.core.native;
             a.showSection(1);
@@ -236,6 +262,21 @@ int main() {
             for (int i = 0; i < 5; i++)
                 step();
             check(!a.menu && a.core.frame > before, "Controller resumes gameplay");
+            auto resumedFrame = a.core.frame;
+            a.showSection(0);
+            for (int i = 0; i < 6; ++i)
+                step();
+            auto *nav = ImGui::GetCurrentContext()->NavWindow;
+            auto current = ImGui::GetCurrentContext()->NavId;
+            check(nav && current && a.activeTab() == 0, "Reopening the library restores focus");
+            check(ImGui::GetCurrentContext()->NavCursorVisible, "First confirm is armed");
+            check((ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad) != 0,
+                  "The UI receives the active controller");
+            auto card = ImHashStr("##preview", 0, ImHashStr("world", 0, nav->IDStack[0]));
+            check(current == card, "The running game owns focus ahead of cartridge import");
+            press(SDL_CONTROLLER_BUTTON_A);
+            check(!a.menu && a.core.currentId == "world" && a.core.frame >= resumedFrame,
+                  "Confirming the active card resumes without a restart or a dialog");
             a.settings.view = 1;
             press(SDL_CONTROLLER_BUTTON_LEFTSTICK);
             check(a.settings.view == 3, "Left stick click selects the existing stage atlas");
@@ -351,7 +392,8 @@ int main() {
         fs::path fresh = data / "fresh-default-folder";
         atomicWrite(fresh / "original-fixture.sfc", readFile(data / "original-fixture.sfc"));
         {
-            App restored(o, fresh);
+            auto instance = std::make_unique<App>(o, fresh);
+            App &restored = *instance;
             restored.init();
             check(restored.gameAvailable("world") && restored.availableGames() == 1,
                   "A cartridge in the default local folder imports without manual configuration");
@@ -373,7 +415,8 @@ int main() {
             phone.height = 2400;
             phone.mobileDensity = 3;
             phone.mobileInsets = {0, 80, 0, 70};
-            App mobile(phone, data / "mobile");
+            auto instance = std::make_unique<App>(phone, data / "mobile");
+            App &mobile = *instance;
             mobile.init();
             mobile.settings.autoResume = true;
             mobile.settings.touchMode = 1;

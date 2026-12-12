@@ -168,6 +168,10 @@ void App::init() {
     style.Colors[ImGuiCol_CheckMark] = {.60f, .87f, .68f, 1};
     style.Colors[ImGuiCol_Header] = {.14f, .29f, .32f, 1};
     style.Colors[ImGuiCol_HeaderHovered] = {.19f, .39f, .40f, 1};
+    style.Colors[ImGuiCol_Tab] = {.11f, .17f, .24f, 1};
+    style.Colors[ImGuiCol_TabHovered] = {.17f, .37f, .38f, 1};
+    style.Colors[ImGuiCol_TabSelected] = {.13f, .36f, .31f, 1};
+    style.Colors[ImGuiCol_TabSelectedOverline] = {.52f, .91f, .75f, 1};
     style.Colors[ImGuiCol_NavCursor] = {.9f, .88f, .5f, 1};
     style.Colors[ImGuiCol_SliderGrab] = {.58f, .83f, .69f, 1};
     if (mobileActive()) {
@@ -212,6 +216,9 @@ void App::init() {
         else
             menu = options.menu;
     }
+    for (int i = 0; i < int(games().size()); ++i)
+        if (games()[i].id == settings.lastGame)
+            selected = i;
     browserPath = settings.dataDir;
     resetMetrics();
 }
@@ -355,6 +362,7 @@ void App::toggleMenu() {
     menu = !menu || !core.loaded;
     releaseInput = true;
     focusPage = focusLibrary = true;
+    fileStatus.clear();
     core.clearAudio();
     core.buttons[0] = core.buttons[1] = 0;
     settings.save(library);
@@ -382,6 +390,8 @@ void App::invalidateGraphics(bool deviceReset) {
         volumeScene.clear();
         nativeDamage.clear();
         worldDamage.clear();
+        hudDamage.clear();
+        voxelDamage.clear();
         watchWidth = watchHeight = 0;
         nw = nh = ww = wh = frameWidth = frameHeight = sceneWidth = sceneHeight = 0;
         ImGui_ImplSDLRenderer2_DestroyDeviceObjects();
@@ -494,8 +504,7 @@ void App::events() {
         }
         if (k == SDLK_F12) {
             auto p = settings.dataDir / "screenshots" / (std::to_string(SDL_GetTicks64()) + ".bmp");
-            capture(p);
-            message = p.u8string();
+            pendingCaptures.push_back(p);
         }
     }
     fullscreen();
@@ -582,8 +591,7 @@ void App::input() {
             if (edge & 64) {
                 auto path =
                     settings.dataDir / "screenshots" / (std::to_string(SDL_GetTicks64()) + ".bmp");
-                capture(path);
-                notify(path.u8string());
+                pendingCaptures.push_back(path);
             }
             if (edge & 128) {
                 settings.cameraMode = 1;
@@ -623,9 +631,9 @@ void App::input() {
             toggleMenu();
         if (menu && !browser && !pathEdit && !dialog) {
             if (left && !previousLeft[p])
-                tab = (tab + 6) % 7, focusPage = true;
+                tab = (tab + sectionCount() - 1) % sectionCount(), focusPage = true;
             if (right && !previousRight[p])
-                tab = (tab + 1) % 7, focusPage = true;
+                tab = (tab + 1) % sectionCount(), focusPage = true;
         }
         if (!menu && thumb && !previousThumb[p])
             settings.view = settings.view == 3 ? 4 : settings.view == 4 ? 1 : 3;
@@ -715,6 +723,10 @@ bool App::play(const std::string &id, bool resume) {
     volumeScene.clear();
     volumeView = {};
     settings.lastGame = id;
+    exampleGame = -1;
+    for (int i = 0; i < int(games().size()); ++i)
+        if (games()[i].id == id)
+            selected = i;
     settings.freeze = settings.cameraMode == 2;
     menu = false;
     releaseInput = true;
@@ -815,25 +827,48 @@ void App::updateTexture(SDL_Texture *&t, int &ow, int &oh, int w, int h,
         oh = h;
         damage.clear();
     }
-    for (const auto &area : damage.update(w, h, b)) {
-        if (SDL_UpdateTexture(t, &area, b.data() + size_t(area.y) * w + area.x, w * 4) != 0)
-            throw std::runtime_error(SDL_GetError());
+    if (!uploadChanges(t, damage, w, h, b))
+        throw std::runtime_error(SDL_GetError());
+}
+bool App::uploadChanges(SDL_Texture *t, TextureDamage &damage, int w, int h,
+                        const std::vector<uint32_t> &pixels) {
+    if (!t || w <= 0 || h <= 0 || pixels.size() != size_t(w) * h)
+        return false;
+    for (const auto &area : damage.update(w, h, pixels)) {
+        auto first = pixels.data() + size_t(area.y) * w + area.x;
+        if (SDL_UpdateTexture(t, &area, first, w * 4) != 0) {
+            // update() already advanced the shadow copy. Force a full retry
+            // even if the next frame is identical to this one.
+            damage.clear();
+            return false;
+        }
         ++textureUploads;
         textureUploadBytes += uint64_t(area.w) * area.h * 4;
     }
+    return true;
 }
 void App::background() {
     if (settings.background == 3)
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     else
         SDL_SetRenderDrawColor(renderer, 12, 19, 28, 255);
-    SDL_RenderClear(renderer);
-    if (!core.loaded || settings.background >= 2)
+    // Clear only the game viewport. SDL_RenderClear ignores viewports.
+    auto clearViewport = [&] {
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_RenderFillRect(renderer, nullptr);
+    };
+    if (!core.loaded || settings.background >= 2) {
+        clearViewport();
         return;
+    }
     int w = 64, h = 56;
     if (!backgroundTex) {
         backgroundTex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                           SDL_TEXTUREACCESS_STREAMING, w, h);
+        if (!backgroundTex) {
+            clearViewport();
+            return;
+        }
         SDL_SetTextureScaleMode(backgroundTex, SDL_ScaleModeLinear);
     }
     std::array<int, 6> key{{settings.background, settings.blur, settings.brightness,
@@ -844,14 +879,17 @@ void App::background() {
         auto pixels =
             softenBackdrop(world.ambientPixels(core), w, h,
                            settings.background == 0 ? settings.blur / 4 : 0, settings.brightness);
-        if (pixels.empty())
+        if (pixels.empty() || SDL_UpdateTexture(backgroundTex, nullptr, pixels.data(), w * 4)) {
+            clearViewport();
+            backdropVersion = ~uint64_t(0);
             return;
-        SDL_UpdateTexture(backgroundTex, nullptr, pixels.data(), w * 4);
+        }
         backdropKey = key;
         backdropVersion = core.imageVersion;
         ++textureUploads;
     }
-    SDL_RenderCopy(renderer, backgroundTex, nullptr, nullptr);
+    if (SDL_RenderCopy(renderer, backgroundTex, nullptr, nullptr))
+        clearViewport();
 }
 void App::drawGame() {
     volumeDrawn = false;
@@ -907,13 +945,6 @@ void App::drawGame() {
         composeTimes.erase(composeTimes.begin());
     if (!settings.projectionTransparent)
         background();
-    if (!nativeTex || nativeVersion != core.imageVersion) {
-        uint64_t before = textureUploads;
-        updateTexture(nativeTex, nw, nh, core.width, core.height, core.native);
-        if (textureUploads != before)
-            ++nativeContentVersion;
-        nativeVersion = core.imageVersion;
-    }
     bool volumeRendered = false;
     if (settings.volumeMode &&
         volumeScene.update(core, world, settings,
@@ -947,6 +978,7 @@ void App::drawGame() {
                     SDL_DestroyTexture(voxelTex);
                 voxelTex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                              SDL_TEXTUREACCESS_STREAMING, vw, vh);
+                voxelDamage.clear();
                 voxelWidth = vw;
                 voxelHeight = vh;
                 if (voxelTex) {
@@ -956,12 +988,10 @@ void App::drawGame() {
             }
             bool uploaded = !rasterChanged;
             if (voxelTex && rasterChanged &&
-                SDL_UpdateTexture(voxelTex, nullptr, volumeRaster.pixels.data(), vw * 4) == 0) {
+                uploadChanges(voxelTex, voxelDamage, vw, vh, volumeRaster.pixels)) {
                 uploaded = true;
                 voxelRasterVersion = volumeScene.version();
                 voxelRasterView = cameraKey;
-                ++textureUploads;
-                textureUploadBytes += uint64_t(vw) * vh * 4;
             }
             if (voxelTex && uploaded) {
                 SDL_RenderCopy(renderer, voxelTex, nullptr, nullptr);
@@ -975,6 +1005,17 @@ void App::drawGame() {
                           core.width * drawableWidth / cv.width,
                           core.height * drawableHeight / cv.height};
         }
+    }
+    // A clean overview and a 3D scene need no 2D overlay. Keep the source
+    // ready only when the live camera or the optional close-up will sample it.
+    const bool needsCamera = (!volumeRendered && !world.cleanOverview) ||
+                             (world.expanded && settings.view >= 3 && settings.inset);
+    if (needsCamera && (!nativeTex || nativeVersion != core.imageVersion)) {
+        uint64_t before = textureUploads;
+        updateTexture(nativeTex, nw, nh, core.width, core.height, core.native);
+        if (textureUploads != before)
+            ++nativeContentVersion;
+        nativeVersion = core.imageVersion;
     }
     if (world.expanded && !volumeRendered) {
         if (!world.canvasRasterized) {
@@ -1026,6 +1067,7 @@ void App::drawGame() {
             volumeHudHeight != int(core.height)) {
             if (volumeHudTex)
                 SDL_DestroyTexture(volumeHudTex);
+            hudDamage.clear();
             volumeHudWidth = core.width;
             volumeHudHeight = core.height;
             volumeHudTex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
@@ -1037,12 +1079,8 @@ void App::drawGame() {
             volumeHudVersion = ~uint64_t(0);
         }
         if (volumeHudTex && volumeHudVersion != volumeScene.version() &&
-            SDL_UpdateTexture(volumeHudTex, nullptr, volumeScene.hudPixels.data(),
-                              core.width * 4) == 0) {
+            uploadChanges(volumeHudTex, hudDamage, core.width, core.height, volumeScene.hudPixels))
             volumeHudVersion = volumeScene.version();
-            ++textureUploads;
-            textureUploadBytes += uint64_t(core.width) * core.height * 4;
-        }
         auto hudRect = fitImage(drawableWidth, drawableHeight, core.width, core.height, 1.f);
         if (volumeHudTex)
             SDL_RenderCopyF(renderer, volumeHudTex, nullptr, &hudRect);
@@ -1127,6 +1165,7 @@ void App::drawGame() {
     }
 }
 void App::request(int action, int slot, const std::string &game) {
+    fileStatus.clear();
     if (action == 2 && !fs::exists(core.statePath(slot))) {
         message = tr("This slot is empty.", "Cet emplacement est vide.");
         return;
@@ -1152,6 +1191,10 @@ void App::defaultsButton(Defaults group) {
 }
 void App::applyDefaults(Defaults group) {
     settings.restoreDefaults(group);
+    if (group == Defaults::Camera) {
+        volumeView = {};
+        watchZoomAt = 0;
+    }
 #ifdef MCU_QUEST
     settings.performanceReserve = std::max(35, settings.performanceReserve);
 #endif
@@ -1234,27 +1277,18 @@ void App::optionProfiles() {
         request(8, optionProfile);
     ImGui::EndDisabled();
 }
-void App::appearanceOptions() {
-    ImGui::TextWrapped("%s", tr("Choose an appearance. It replaces the current picture and camera."));
-    static constexpr std::array<const char *, 5> labels{
-        {"Original framing", "Panorama", "Full level map", "Pixel relief", "Voxels"}};
-    bool row = ImGui::GetContentRegionAvail().x > 820 * uiUnit();
-    for (int i = 0; i < int(labels.size()); ++i) {
-        if (row && i)
-            ImGui::SameLine();
-        if (button(labels[i], nullptr, {row ? 0.f : -1.f, 38.f})) {
-            settings.applyAppearance(Appearance(i));
-            volumeView = {};
-            watchZoomAt = 0;
-            lastCompose = ~uint64_t(0);
-            persistOptions("Appearance applied.");
-        }
+bool App::fileAvailable(const fs::path &path) const {
+    auto now = SDL_GetTicks64();
+    auto &state = fileStatus[path];
+    if (!state.first || now >= state.first) {
+        std::error_code ec;
+        state = {now + 750, fs::is_regular_file(path, ec)};
     }
+    return state.second;
 }
 bool App::gameAvailable(const std::string &id) const {
     auto entry = library.paths.find(id);
-    std::error_code ec;
-    return entry != library.paths.end() && fs::is_regular_file(entry->second, ec);
+    return entry != library.paths.end() && fileAvailable(entry->second);
 }
 int App::availableGames() const {
     int count = 0;
@@ -1263,32 +1297,31 @@ int App::availableGames() const {
             ++count;
     return count;
 }
-void App::libraryUi() {
-    defaultsButton(Defaults::All);
-    ImGui::Spacing();
-    ImGui::TextColored({.64f, .84f, .74f, 1}, "%s",
-                       tr("SIX ADVENTURES · YOUR CARTRIDGES", "SIX AVENTURES · TES CARTOUCHES"));
-    ImGui::TextWrapped(
-        "%s", availableGames() == 6
-                  ? tr("Your local collection is ready. Choose Play to start a game.")
-                  : tr("Import All-Stars + World for the remakes and World. Add Yoshi's Island "
-                       "separately. All game data stays on your computer.",
-                       "Importe All-Stars + World pour les remakes et World. Ajoute Yoshi's Island "
-                       "séparément. Toutes les données de jeu restent sur ton ordinateur."));
-    ImGui::Spacing();
-    if (button("Choose cartridge...", "Choisir une cartouche...")) {
+void App::selectGame(const Game &game) {
+    if (core.loaded && core.currentId == game.id)
+        toggleMenu();
+    else
+        request(3, 0, game.id);
+}
+void App::chooseCartridge() {
 #ifdef MCU_QUEST
-        if (quest)
-            quest->chooseRom();
+    if (quest)
+        quest->chooseRom();
 #elif defined(MCU_MOBILE)
-        androidChooseRom(locale(settings.language).code);
+    androidChooseRom(locale(settings.language).code);
 #else
-        browser = true;
-        pathEdit = false;
+    browser = true;
+    pathEdit = false;
 #endif
-    }
+}
+void App::importControls() {
+    if (button("Choose cartridge...", "Choisir une cartouche..."))
+        chooseCartridge();
     if (!mobileActive()) {
-        ImGui::SameLine();
+        if (ImGui::GetContentRegionAvail().x >
+            ImGui::GetItemRectSize().x + ImGui::CalcTextSize(tr("Import folder...")).x +
+                ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetStyle().ItemSpacing.x)
+            ImGui::SameLine();
         if (button("Import folder...", "Importer un dossier...")) {
 #ifdef MCU_MOBILE
             androidChooseRom(locale(settings.language).code);
@@ -1299,76 +1332,125 @@ void App::libraryUi() {
 #endif
         }
     }
-    ImGui::Spacing();
-    float avail = ImGui::GetContentRegionAvail().x;
-    float u = uiUnit();
-    int columns = avail > 850 * u ? 3 : avail > 520 * u ? 2 : 1;
-    float card = (avail - (columns - 1) * 12 * u) / columns;
-    for (int i = 0; i < 6; i++) {
+}
+void App::libraryUi() {
+    const int count = availableGames();
+    const float u = uiUnit(), font = ImGui::GetFontSize();
+    if (count < 6) {
+        ImGui::TextWrapped("%s", tr("Import All-Stars + World for the remakes and World. Add Yoshi's Island "
+                                    "separately. All game data stays on your computer."));
+        importControls();
+        ImGui::Separator();
+    }
+    const auto avail = ImGui::GetContentRegionAvail();
+    const auto gap = ImGui::GetStyle().ItemSpacing;
+    // On shallow screens fit the six choices in two rows before resorting
+    // to scrolling. Long titles can use the same stable labels as Wear.
+    const bool shallow = avail.y < 15 * font;
+    const int columns = avail.x >= (shallow ? 31 : 43) * font ? 3
+                        : avail.x >= (shallow ? 22 : 29) * font ? 2 : 1;
+    const float block = std::floor((avail.x - (columns - 1) * gap.x) / columns);
+    float rows = float(games().size() / columns);
+    float h = std::floor((avail.y - rows * gap.y - ImGui::GetFrameHeight()) / rows);
+    const float minimum = std::max(54 * u, font * 2 + 18 * u);
+    const float maximum = columns == 1 ? 94 * u : block * 9 / 16 + 2.35f * font + 18 * u;
+    h = std::max(minimum, std::min(h, maximum));
+    if (focusLibrary && count && !gameAvailable(games()[selected].id))
+        for (int i = 0; i < int(games().size()); ++i)
+            if (gameAvailable(games()[i].id)) {
+                selected = i;
+                break;
+            }
+    for (int i = 0; i < int(games().size()); ++i) {
         auto &g = games()[i];
+        ImGui::PushID(g.id.c_str());
         if (i % columns)
             ImGui::SameLine();
-        ImGui::PushID(i);
-        ImGui::BeginChild("card", {card, 196 * u * settings.uiScale / 100.f},
-                          ImGuiChildFlags_Borders);
-        ImU32 col = IM_COL32((g.colour >> 16) & 255, (g.colour >> 8) & 255, g.colour & 255, 255);
-        auto pos = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddRectFilled(pos, {pos.x + card - 24 * u, pos.y + 4 * u}, col,
-                                                  2 * u);
-        ImGui::Dummy({1, 9 * u});
-        ImGui::TextWrapped("%s", tr(g.title.c_str()));
-        ImGui::TextWrapped("%s", tr(g.description.c_str()));
-        bool ready = gameAvailable(g.id);
-        ImGui::TextColored(ready ? ImVec4(.62f, .88f, .70f, 1) : ImVec4(.63f, .67f, .72f, 1), "%s",
-                           ready ? tr("Cartridge available", "Cartouche disponible")
-                                 : tr("Import required", "Import nécessaire"));
-        ImGui::BeginDisabled(!ready);
-        if (focusLibrary && i == selected)
-            ImGui::SetKeyboardFocusHere();
-        if (button("Play", "Jouer", {-1, 0})) {
-            selected = i;
-            request(3, 0, g.id);
+        bool resume = core.loaded && core.currentId == g.id;
+        bool ready = resume || gameAvailable(g.id);
+        if (previewButton(i, 1, tr(g.title.c_str()), {block, h}, resume,
+                          tr(resume ? "Resume" : ready ? "Play" : "Import required"))) {
+            if (ready)
+                selectGame(g);
+            else
+                chooseCartridge();
         }
-        ImGui::EndDisabled();
-        ImGui::EndChild();
+        if (focusLibrary && i == selected && ready && !dialog && !browser && !softwarePrompt) {
+            auto *page = ImGui::GetCurrentWindow();
+            ImGui::FocusWindow(page);
+            // On appearance, ImGui has already nominated the first import
+            // button. Replace that pending choice as well as the current ID.
+            ImGui::SetItemDefaultFocus();
+            ImGui::SetFocusID(ImGui::GetItemID(), page);
+            ImGui::SetKeyboardFocusHere(-1);
+            // The first confirm must work even when the previous screen was
+            // gameplay and ImGui hid its navigation cursor.
+            if (!mobileActive() || ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad)
+                ImGui::SetNavCursorVisible(true);
+            if (!ImGui::IsItemVisible())
+                ImGui::SetScrollHereY(.5f);
+        }
         ImGui::PopID();
     }
     focusLibrary = false;
-    ImGui::Spacing();
-    ImGui::Text("%s: %d / 6", tr("Configured games"), availableGames());
-    ImGui::TextWrapped("%s", tr("Available cartridges stay on your computer. Public downloads "
-                                "contain the software and documentation."));
+    if (count == 6 && ImGui::CollapsingHeader(tr("Cartridges")))
+        importControls();
+    defaultsButton(Defaults::All);
 }
 void App::optionsUi() {
+    const Defaults groups[] = {Defaults::All, Defaults::Screen, Defaults::Camera,
+                               Defaults::AudioSaves, Defaults::Controls, Defaults::All,
+                               Defaults::Spatial};
+    if (tab != 5) {
+        const float gap = ImGui::GetStyle().ItemSpacing.x;
+        float width = std::min(245 * uiUnit(),
+                               std::floor((ImGui::GetContentRegionAvail().x - gap) / 2));
+        float height = std::max(ImGui::GetFrameHeight(), (mobileActive() ? 42 : 34) * uiUnit());
+        for (int i = 0; i < 2; ++i) {
+            bool current = settings.advancedOptions == (i == 1);
+            if (i)
+                ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Button, current ? IM_COL32(33, 102, 84, 255)
+                                                          : IM_COL32(33, 47, 65, 255));
+            if (ImGui::Button(tr(i ? "Advanced" : "Simple"), {width, height}) && !current) {
+                settings.advancedOptions = i == 1;
+                persistOptions(nullptr);
+            }
+            ImGui::PopStyleColor();
+            control(i ? "Open advanced settings" : "Use simple settings");
+        }
+    }
+    optionContent();
+    ImGui::Separator();
+    defaultsButton(groups[tab]);
+}
+void App::centerVolume() {
+    volumeView = {};
+    settings.volumeAngle = Settings{}.volumeAngle;
+    settings.volumeTilt = Settings{}.volumeTilt;
+}
+void App::optionContent() {
 #ifdef MCU_QUEST
     constexpr int reserveFloor = 35, automaticReserve = 35;
 #else
     constexpr int reserveFloor = 15, automaticReserve = 25;
 #endif
-    const Defaults groups[] = {Defaults::All, Defaults::Screen, Defaults::Camera,
-                               Defaults::AudioSaves, Defaults::Controls, Defaults::All,
-                               Defaults::Spatial};
     if (tab == 1 && watchActive() && watchRound() &&
         choice("Screen curve", settings.watchCurve, {"Flat", "Gentle curve", "Curved edges", "Fisheye"}))
         persistOptions(nullptr);
-    if (tab != 5 && button(settings.advancedOptions ? "Use simple settings"
-                                                    : "Open advanced settings",
-                           nullptr, {-1, 38})) {
-        settings.advancedOptions = !settings.advancedOptions;
-        focusPage = true;
-        persistOptions(nullptr);
-    }
-    if (tab != 5 && (tab != 6 || !mobileActive()))
-        defaultsButton(groups[tab]);
     if (tab == 1) {
         appearanceOptions();
         exampleGallery();
         if (settings.advancedOptions)
             optionProfiles();
         else {
+            if (mobileActive() && !watchActive())
+                choice("Mobile orientation", settings.mobileOrientation,
+                       {"Automatic", "Portrait", "Landscape"});
+            tick("Automatic quality", settings.adaptiveResolution);
             if (settings.volumeMode) {
                 if (button("Center volume camera"))
-                    volumeView = {};
+                    centerVolume();
                 ImGui::TextWrapped("%s", tr("Right stick: look around. Hold the stick click and "
                                            "move it to pan."));
             }
@@ -1376,9 +1458,34 @@ void App::optionsUi() {
         }
     }
     if (tab == 2 && !settings.advancedOptions) {
-        ImGui::TextWrapped("%s", tr("Choose an appearance on the Screen page."));
-        if (button("Screen"))
-            showSection(1);
+        if (watchActive()) {
+            int zoom = settings.watchZoom / 10;
+            if (slider("Watch zoom", zoom, 0, 100, "%d%%"))
+                settings.watchZoom = zoom * 10;
+            if (button("Original framing", nullptr, {-1, 0}))
+                settings.watchZoom = 1000;
+            if (button("Full level map", nullptr, {-1, 0}))
+                settings.watchZoom = 0;
+        } else {
+            choice("View", settings.view,
+                   {"Original framing", "Panorama", "Pixel world", "Stage atlas", "Full level map"});
+            if (settings.view >= 3)
+                tick("Live close-up in atlas", settings.inset);
+            if (settings.view || settings.freeze) {
+                tick("Player locator", settings.locator);
+                if (button("Follow player"))
+                    settings.freeze = false, settings.cameraMode = 0;
+            }
+        }
+        if (settings.volumeMode) {
+#ifndef MCU_QUEST
+            slider("Volume angle", settings.volumeAngle, -180, 180, "%d°");
+            slider("Volume tilt", settings.volumeTilt, -80, 80, "%d°");
+#endif
+            if (button("Center volume camera"))
+                centerVolume();
+        }
+        choice("Backdrop", settings.background, {"Soft scenery", "Sharp scenery", "Midnight", "Black"});
         return;
     }
     if (settings.advancedOptions || tab == 5)
@@ -1409,7 +1516,7 @@ void App::optionsUi() {
             if (settings.volumeMode == 2)
                 tick("Rounded voxel shapes", settings.volumeRound);
             if (button("Center volume camera"))
-                volumeView = {};
+                centerVolume();
             ImGui::TextWrapped("%s", tr("Orbit controls"));
         }
         ImGui::TextColored({.55f, .9f, .75f, 1}, "%s", tr("Find your balance"));
@@ -1494,7 +1601,7 @@ void App::optionsUi() {
         check("Soft panorama edges", "Raccords doux du panorama", settings.softEdges);
         check("Freeze / free camera", "Caméra fixe / libre", settings.freeze);
         if (button("Follow player", "Suivre le joueur"))
-            settings.freeze = false;
+            settings.freeze = false, settings.cameraMode = 0;
         if (button("Show stage atlas", "Afficher l'atlas"))
             settings.view = 3, settings.freeze = false;
         if (button("Show full level map", "Afficher la carte entière"))
@@ -1534,7 +1641,7 @@ void App::optionsUi() {
         ImGui::BeginDisabled(!core.loaded);
         for (int i = 1; i <= 9; i++) {
             ImGui::PushID(i);
-            bool occupied = core.loaded && fs::exists(core.statePath(i));
+            bool occupied = core.loaded && fileAvailable(core.statePath(i));
             ImGui::Text("%s %d · %s", tr("Slot", "Emplacement"), i,
                         occupied ? tr("Saved", "Enregistré") : tr("Empty", "Vide"));
             if (!mobileActive())
@@ -1558,6 +1665,10 @@ void App::optionsUi() {
         ImGui::EndDisabled();
     }
     if (tab == 4) {
+        if (mobileActive() && !settings.advancedOptions) {
+            choice("Touch controls", settings.touchMode, {"Automatic", "Always visible", "Hidden"});
+            tick("Left-handed controls", settings.touchLeftHanded);
+        }
         if (settings.advancedOptions)
             slider("Stick dead zone (%)", "Zone morte du stick (%)", settings.deadzone, 5, 60);
         languageControl();
@@ -1565,8 +1676,12 @@ void App::optionsUi() {
         if (settings.advancedOptions)
             slider("Interface size (%)", "Taille de l'interface (%)", settings.uiScale, 75, 175);
         check("High contrast", "Contraste élevé", settings.highContrast);
-        if (watchActive() && !settings.advancedOptions)
+        if (mobileActive() && !settings.advancedOptions) {
+            if (!watchActive())
+                ImGui::TextWrapped("%s", tr("Use several fingers to move, run and jump together. A connected gamepad "
+                                            "hides automatic touch controls. Android Back opens the menu."));
             return;
+        }
         ImGui::Separator();
         ImGui::TextWrapped(
             "%s",
@@ -1667,16 +1782,18 @@ void App::menuUi() {
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings);
     ImGui::SetWindowFontScale(scale);
-    bool compact = mobileActive() && bounds.w / density < 850;
-    if (!compact || bounds.h / density >= 400) {
+    bool compact = panelW < 41 * ImGui::GetFontSize();
+    if (panelH > 21 * ImGui::GetFontSize()) {
         ImGui::TextColored({.64f, .86f, .73f, 1},
                            compact ? "MARIO ULTRA" : "MARIO  /  COMPILATION ULTRA");
         ImGui::SameLine();
-        ImGui::TextDisabled("   %s", MCU_VERSION);
-        ImGui::TextDisabled(
-            "%s", tr("YOUR CARTRIDGES. A BIGGER VIEW.", "TES CARTOUCHES. UNE VUE PLUS GRANDE."));
-        ImGui::Spacing();
+        ImGui::TextDisabled("%s", MCU_VERSION);
+        if (!compact && tab == 0) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("    %s  %d / 6", tr("Configured games"), availableGames());
+        }
     }
+    tab = std::clamp(tab, 0, sectionCount() - 1);
     const char *en[] = {"Collection", "Screen", "Camera & scenery", "Saves & sound",
                         "Controls",   "About",  "XR / AR / VR"};
     const char *fr[] = {"Collection", "Écran",    "Caméra et paysage", "Sauvegardes et son",
@@ -1684,18 +1801,19 @@ void App::menuUi() {
     if (compact) {
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##mobile-sections", tr(en[tab]))) {
-            for (int i = 0; i < 7; ++i)
+            for (int i = 0; i < sectionCount(); ++i)
                 if (ImGui::Selectable(tr(en[i]), i == tab, 0, {0, 48 * u})) {
                     tab = i;
                     focusPage = true;
                 }
             ImGui::EndCombo();
         }
-    } else if (ImGui::BeginTabBar("sections", ImGuiTabBarFlags_FittingPolicyScroll)) {
+    } else if (ImGui::BeginTabBar("sections", ImGuiTabBarFlags_FittingPolicyScroll |
+                                             ImGuiTabBarFlags_DrawSelectedOverline)) {
         bool requestedSelection = focusPage;
         int requestedTab = focusPage ? tab : -1;
         int shownTab = tab;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < sectionCount(); i++) {
             if (ImGui::BeginTabItem(tr(en[i], fr[i]), nullptr,
                                     requestedTab == i ? ImGuiTabItemFlags_SetSelected : 0)) {
                 if (tab != i)
@@ -1709,11 +1827,16 @@ void App::menuUi() {
             tab = shownTab;
     }
     ImGui::Separator();
-    float footer = mobileActive() ? 70 * u : (core.loaded ? 126.f : 102.f);
+    float footer = std::max(ImGui::GetFrameHeight(), mobileActive() ? 48 * u * scale : 0.f)
+                   + ImGui::GetStyle().ItemSpacing.y * 2;
+    if ((!message.empty() && message != "folder") || (core.loaded && !compact))
+        footer += ImGui::GetTextLineHeightWithSpacing();
     ImGui::BeginChild("page", {0, -footer}, ImGuiChildFlags_None);
     if (focusPage) {
+        focusLibrary = tab == 0;
         ImGui::SetScrollY(0);
-        ImGui::SetKeyboardFocusHere();
+        if (tab != 0 || !availableGames())
+            ImGui::SetKeyboardFocusHere();
         focusPage = false;
     }
     if (tab == 0)
@@ -1741,14 +1864,14 @@ void App::menuUi() {
     }
     if (button("Quit", "Quitter", {mobileActive() && core.loaded ? -1.f : 0.f, 0}))
         request(4);
-    if (!mobileActive()) {
+    if (!mobileActive() && !compact) {
         ImGui::SameLine();
         ImGui::TextWrapped("%s", tr("D-pad / arrows · Confirm / Back · LB/RB sections",
                                     "Croix / flèches · Confirmer / Retour · LB/RB pages"));
     }
     if (!message.empty() && message != "folder")
         ImGui::TextWrapped("%s", tr(message.c_str()));
-    else if (core.loaded)
+    else if (core.loaded && !compact)
         ImGui::TextDisabled("%s", tr(core.status.c_str()));
     ImGui::End();
 }
@@ -1964,7 +2087,7 @@ void App::dialogs() {
         ImGui::EndPopup();
     }
 }
-void App::render() {
+void App::render(bool retainFrame) {
     uint64_t began = SDL_GetPerformanceCounter();
 #ifndef MCU_QUEST
     gpuTimer.begin();
@@ -1988,7 +2111,14 @@ void App::render() {
         quest->logicalSize(drawableWidth, drawableHeight);
 #endif
 #ifndef MCU_QUEST
-    if (!frameTarget || frameWidth != drawableWidth || frameHeight != drawableHeight) {
+    // The window is already double buffered. Only callers that read after
+    // Present need a retained surface. Interactive screenshots read before it.
+    if (!retainFrame && frameTarget) {
+        SDL_DestroyTexture(frameTarget);
+        frameTarget = nullptr;
+    }
+    if (retainFrame &&
+        (!frameTarget || frameWidth != drawableWidth || frameHeight != drawableHeight)) {
         if (frameTarget)
             SDL_DestroyTexture(frameTarget);
         frameTarget = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
@@ -2034,7 +2164,11 @@ void App::render() {
     SDL_SetRenderDrawColor(
         renderer, settings.projectionTransparent ? 0 : 12, settings.projectionTransparent ? 0 : 19,
         settings.projectionTransparent ? 0 : 28, settings.projectionTransparent ? 0 : 255);
-    SDL_RenderClear(renderer);
+    // A normal opaque game covers the entire output, including its backdrop.
+    // Offscreen passes and mobile control margins still need an initialized base.
+    if (menu || !core.loaded || mobileActive() || settings.projectionTransparent ||
+        settings.projectionUiOnly || (settings.view != 0 && resolutionScale() < 1.f))
+        SDL_RenderClear(renderer);
     int fullWidth = drawableWidth, fullHeight = drawableHeight;
     gameViewport = {0, 0, drawableWidth, drawableHeight};
     if (mobileActive() && !menu && core.loaded) {
@@ -2148,7 +2282,8 @@ void App::render() {
         auto curve = static_cast<WatchCurve>(settings.watchCurve);
         float lens = watchRound() ? watchLensStrength(curve, watchZoomCurrent) : 0.f;
         if (!watchMesh.draw(renderer, watchTarget, fullWidth, fullHeight,
-                            float(watchWidth) / watchHeight, lens, watchRound(), curve))
+                            float(watchWidth) / watchHeight, lens, watchRound(), curve,
+                            settings.adaptiveResolution ? resolution.level() : 0))
             SDL_RenderCopy(renderer, watchTarget, nullptr, &watchOutput);
         gameViewport = watchOutput;
         settings = std::move(watchPersistent);
@@ -2309,6 +2444,16 @@ void App::render() {
         menuHook(tab);
     ImGui::Render();
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+    for (const auto &path : pendingCaptures) {
+        try {
+            capture(path);
+            notify(path.u8string());
+        } catch (const std::exception &error) {
+            SDL_Log("Screenshot failed: %s", error.what());
+            notify(error.what());
+        }
+    }
+    pendingCaptures.clear();
 #ifndef MCU_QUEST
     if (frameTarget) {
         SDL_SetRenderTarget(renderer, nullptr);
@@ -2591,6 +2736,8 @@ void App::scriptCommand(const std::string &cmd, const std::string &value) {
         settings.view = std::stoi(value);
     else if (cmd == "zoom")
         settings.zoom = std::stoi(value);
+    else if (cmd == "advanced")
+        settings.advancedOptions = std::stoi(value) != 0;
     else if (cmd == "tab") {
         tab = std::clamp(std::stoi(value), 0, 6);
         focusPage = true;

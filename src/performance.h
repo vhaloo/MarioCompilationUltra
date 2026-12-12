@@ -11,7 +11,7 @@ namespace mcu {
 class AdaptiveResolution {
     int tier = 0, slow = 0, fast = 0, cooldown = 0, referenceFrames = 0;
     double average = 0, gpuAverage = 0;
-    int thermalTier = 0, thermalRecovery = 0, stalls = 0;
+    int thermalTier = 0, thermalRecovery = 0, stalls = 0, overBudget = 0;
 
   public:
     static constexpr std::array<float, 6> scales{{1.f, .875f, .75f, .625f, .5f, .375f}};
