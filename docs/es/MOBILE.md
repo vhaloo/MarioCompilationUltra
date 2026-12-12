@@ -29,6 +29,8 @@ Las pruebas de emuladores de teléfono y tableta se distinguen del hardware fís
 
 ![Colección](screenshots/android-phone.png)
 
+![Teléfonos y tabletas Android](screenshots/android-tablet.png)
+
 [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk) · [HTML](mobile.html) · [Guide](README.md) · [Quest](XR.md) · [Validation](../TEST_REPORT.md)
 
 [Adaptive Android apps](https://developer.android.com/develop/adaptive-apps/guides/support-different-display-sizes) · [16 KiB page sizes](https://developer.android.com/guide/practices/page-sizes)

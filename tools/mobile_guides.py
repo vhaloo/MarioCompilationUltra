@@ -18,11 +18,11 @@ def main():
         title=tr('Android phones and tablets')
         md=f'# Mario Compilation Ultra 0.14.0 · {title}\n\n{nav}\n\n![{title}](mobile.svg)\n\n'+'\n\n'.join(content[:4])+'\n\n'
         md+='\n'.join('- '+tr(key) for key in labels)+'\n\n'+'\n\n'.join(content[4:])+'\n\n'
-        md+=f'![{tr("Collection")}](screenshots/android-phone.png)\n\n'
+        md+=f'![{tr("Collection")}](screenshots/android-phone.png)\n\n![{title}](screenshots/android-tablet.png)\n\n'
         md+='[Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk) · [HTML](mobile.html) · [Guide](README.md) · [Quest](XR.md) · [Validation](../TEST_REPORT.md)\n\n'
         md+='[Adaptive Android apps](https://developer.android.com/develop/adaptive-apps/guides/support-different-display-sizes) · [16 KiB page sizes](https://developer.android.com/guide/practices/page-sizes)\n'
         navhtml=' · '.join(f'<a href="../{l["code"]}/mobile.html">{h(l["name"])}</a>' for l in languages)
-        body=f'<h1>Mario Compilation Ultra 0.14.0</h1><h2>{h(title)}</h2><nav>{navhtml}</nav><img src="mobile.svg" alt="{h(title)}">'+''.join(f'<p>{h(t)}</p>' for t in content[:4])+'<ul>'+''.join(f'<li>{h(tr(k))}</li>' for k in labels)+'</ul>'+''.join(f'<p>{h(t)}</p>' for t in content[4:])+f'<img class="phone" src="screenshots/android-phone.png" alt="{h(tr("Collection"))}"><p><a href="guide.html">{h(tr("About"))}</a> · <a href="xr.html">Quest XR</a> · <a href="../TEST_REPORT.md">Validation</a></p>'
+        body=f'<h1>Mario Compilation Ultra 0.14.0</h1><h2>{h(title)}</h2><nav>{navhtml}</nav><img src="mobile.svg" alt="{h(title)}">'+''.join(f'<p>{h(t)}</p>' for t in content[:4])+'<ul>'+''.join(f'<li>{h(tr(k))}</li>' for k in labels)+'</ul>'+''.join(f'<p>{h(t)}</p>' for t in content[4:])+f'<img class="phone" src="screenshots/android-phone.png" alt="{h(tr("Collection"))}"><img src="screenshots/android-tablet.png" alt="{h(title)}"><p><a href="guide.html">{h(tr("About"))}</a> · <a href="xr.html">Quest XR</a> · <a href="../TEST_REPORT.md">Validation</a></p>'
         css='@font-face{font-family:MCU;src:url(../../assets/Interface.otf)}*{box-sizing:border-box}body{background:#0c1722;color:#edf6ef;font:17px/1.65 MCU,system-ui,sans-serif;margin:0}main{max-width:1000px;margin:auto;padding:24px}h1,h2{line-height:1.3}h2{color:#a0d1b6}a{color:#addce8}nav{display:flex;flex-wrap:wrap;gap:8px}img{width:100%;height:auto;margin:24px 0}.phone{max-width:400px;border-radius:18px}li{margin:10px 0}@media(max-width:500px){main{padding:16px}body{font-size:16px}}'
         folder=ROOT/'docs'/code
         outputs[folder/'MOBILE.md']=md;outputs[folder/'mobile.svg']=svg+'\n'

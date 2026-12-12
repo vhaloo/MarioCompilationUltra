@@ -29,6 +29,8 @@ Android 휴대전화/태블릿 APK를 설치하고 앱 목록에서 Mario Compil
 
 ![모음](screenshots/android-phone.png)
 
+![Android 휴대전화와 태블릿](screenshots/android-tablet.png)
+
 [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk) · [HTML](mobile.html) · [Guide](README.md) · [Quest](XR.md) · [Validation](../TEST_REPORT.md)
 
 [Adaptive Android apps](https://developer.android.com/develop/adaptive-apps/guides/support-different-display-sizes) · [16 KiB page sizes](https://developer.android.com/guide/practices/page-sizes)
