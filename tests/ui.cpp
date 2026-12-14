@@ -348,6 +348,92 @@ int main() {
             step();
             check(a.core.save(1), "Save from UI runtime");
             auto video = a.core.native;
+            {
+                auto initial = readFile(a.core.statePath(1));
+                auto image = a.core.imageVersion, tick = a.core.frame;
+                auto count = a.core.rewindCount();
+                std::vector<uint32_t> pixels;
+                unsigned w = 0, h = 0;
+                check(a.core.slotPreview(1, pixels, w, h) && w > 0 && h > 0 &&
+                          w <= 128 && h <= 128 && pixels.size() == w * h &&
+                          pixels.front() == video.front(), "Slot preview samples the saved video");
+                check(a.core.imageVersion == image && a.core.frame == tick &&
+                          a.core.native == video && count == a.core.rewindCount(),
+                      "Slot browsing leaves emulation and rewind untouched");
+                check(!a.core.slotPreview(-1, pixels, w, h) && pixels.empty() && !h && !w &&
+                          !a.core.slotPreview(10, pixels, w, h) && !a.core.save(-1) &&
+                          !a.core.loadState(10), "Invalid slots are rejected");
+                auto damaged = initial;
+                damaged.back() ^= 1;
+                atomicWrite(a.core.statePath(3), damaged);
+                check(!a.core.slotPreview(3, pixels, w, h) && !a.core.loadState(3) &&
+                          a.core.imageVersion == image, "Damaged preview and load fail closed");
+                a.scriptCommand("quickSave", "1");
+                check(fs::exists(a.core.statePath(2)) && initial == readFile(a.core.statePath(1)) &&
+                          damaged == readFile(a.core.statePath(3)), "Quick save fills a gap");
+                for (int i = 4; i <= 9; ++i)
+                    atomicWrite(a.core.statePath(i), initial);
+                auto revision = a.core.saveRevision;
+                a.scriptCommand("quickSave", "1");
+                check(revision == a.core.saveRevision, "Full slots never wrap or overwrite");
+                auto settings = a.settings;
+                a.settings.volume = 11;
+                a.settings.cameraX = 91;
+                a.scriptCommand("look", "4");
+                a.settings.volume = 35;
+                a.scriptCommand("lookBack", "1");
+                check(a.settings.volume == 35 && a.settings.cameraX == 91 &&
+                          a.settings.view == settings.view, "Picture undo preserves subsequent audio edits");
+                a.scriptCommand("lookBack", "1");
+                check(a.settings.volumeMode == 2, "Picture comparison toggles back");
+                a.settings.questPassthrough = true;
+                a.settings.questHandTracking = false;
+                for (int mode : {0, 4, 6}) {
+                    a.settings.theater(mode);
+                    check(a.settings.questMode == mode && a.settings.questPassthrough &&
+                              !a.settings.questHandTracking && a.settings.questAdaptive &&
+                              a.settings.performanceReserve >= 35, "XR preset preserves input and passthrough");
+                }
+                a.settings = settings;
+                Practice drill;
+                check(drill.mark(a.core) && !drill.finish(a.core), "Zero-frame runs cannot win");
+                for (int n = 0; n < 5; ++n)
+                    a.core.tick();
+                auto later = a.core.native;
+                check(drill.elapsed(a.core) == 5 && drill.finish(a.core) && drill.best == 5,
+                      "Practice uses the emulated clock");
+                check(drill.jump(a.core) && a.core.frame == tick && a.core.native == video &&
+                          drill.attempts == 2 && drill.canUndo(a.core), "Retry restores the start");
+                check(!drill.jump(a.core, 3) && drill.canUndo(a.core) && drill.back(a.core) &&
+                          a.core.frame == tick + 5 && a.core.native == later && !drill.back(a.core),
+                      "Failed load keeps the previous undo and restores it exactly once");
+                check(drill.jump(a.core, 1) && !drill.running && drill.back(a.core) &&
+                          a.core.frame == tick + 5, "Undo an explicit slot load");
+                check(drill.jump(a.core), "Retry after undo");
+                a.core.tick();
+                drill.clean = false;
+                check(drill.finish(a.core) && drill.last == 1 && drill.best == 5,
+                      "Assisted runs cannot replace a clean record");
+                auto id = a.core.currentId;
+                a.core.currentId = "another";
+                check(!drill.marked(a.core) && !drill.back(a.core) && !drill.jump(a.core),
+                      "Cartridges with multiple games cannot share practice states");
+                a.core.currentId = id;
+                a.scriptCommand("practice", "mark");
+                a.core.tick();
+                a.scriptCommand("practice", "retry");
+                check(a.core.frame == tick + 1, "Application retry returns to the marker");
+                a.scriptCommand("practice", "undo");
+                check(a.core.frame == tick + 2, "Application undo returns to the abandoned attempt");
+                a.scriptCommand("practice", "clear");
+                a.scriptCommand("tab", "3");
+                a.menu = true;
+                for (int i = 0; i < 5; ++i)
+                    a.render();
+                a.menu = false;
+                a.scriptCommand("tab", "0");
+                check(a.core.frame == tick + 2, "Drawing a mixed save gallery leaves the game paused");
+            }
             for (int i = 0; i < 12; i++)
                 step();
             check(a.core.loadState(1) && a.core.native == video,

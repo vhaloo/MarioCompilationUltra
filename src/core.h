@@ -36,6 +36,8 @@ class Core {
     bool recordingAudio = false, reverseDirection = false;
     std::unique_ptr<McuPresentation> restoreDisplay;
     bool captureRaw(size_t engineSize) const;
+    bool decodeState(const std::vector<uint8_t> &, std::vector<uint8_t> &) const;
+    std::vector<uint8_t> readSlot(int) const;
     bool restoreRaw(const std::vector<uint8_t> &, size_t engineSize, unsigned w, unsigned h,
                     bool hasPresentation, bool flushAudio);
     void appendHistory(unsigned w, unsigned h);
@@ -69,6 +71,10 @@ class Core {
     void clearAudio();
     std::vector<uint8_t> state(bool fastRewind = false) const;
     bool restore(const std::vector<uint8_t> &, bool flushAudio = true);
+    // This revision is independent of the emulated frame counter, which rewinds.
+    uint64_t saveRevision = 0;
+    bool resumed = false;
+    bool slotPreview(int, std::vector<uint32_t> &, unsigned &, unsigned &) const;
     bool save(int);
     bool loadState(int);
     bool rewind();

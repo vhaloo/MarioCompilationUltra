@@ -253,8 +253,33 @@ bool App::previewButton(int game, int style, const char *label, ImVec2 size, boo
     draw->PopClipRect();
     return clicked;
 }
+namespace {
+constexpr int styles[] = {0, 1, 4, 5, 6};
+}
+void App::setLook(int i) {
+    if (i < 0 || i >= IM_ARRAYSIZE(styles))
+        return;
+    previousPicture = std::make_unique<Settings>(settings);
+    previousCamera = volumeView;
+    previousStyle = exampleStyle;
+    settings.applyAppearance(Appearance(i));
+    volumeView = {};
+    watchZoomAt = 0;
+    lastCompose = ~uint64_t(0);
+    exampleStyle = styles[i];
+    persistOptions("Appearance applied.");
+}
+void App::swapLook() {
+    if (!previousPicture)
+        return;
+    settings.swapPicture(*previousPicture);
+    std::swap(volumeView, previousCamera);
+    std::swap(exampleStyle, previousStyle);
+    watchZoomAt = 0;
+    lastCompose = ~uint64_t(0);
+    persistOptions("Appearance applied.");
+}
 void App::appearanceOptions() {
-    const int styles[] = {0, 1, 4, 5, 6};
     int game = exampleGame < 0 ? std::max(0, gameIndex(core.currentId)) : exampleGame;
     float u = uiUnit(), width = ImGui::GetContentRegionAvail().x, font = ImGui::GetFontSize();
     const bool shallow = ImGui::GetContentRegionAvail().y < 14 * font;
@@ -294,15 +319,12 @@ void App::appearanceOptions() {
             control(preset.label);
         }
         if (clicked && !guideOpen && guideRequested.empty()) {
-            settings.applyAppearance(Appearance(i));
-            volumeView = {};
-            watchZoomAt = 0;
-            lastCompose = ~uint64_t(0);
-            exampleStyle = styles[i];
-            persistOptions("Appearance applied.");
+            setLook(i);
         }
         ImGui::PopID();
     }
+    if (previousPicture && button("Swap with previous look", nullptr, {-1, 0}))
+        swapLook();
 }
 void App::exampleGallery() {
     static_assert(std::size(Examples) == ExampleCount);
@@ -328,7 +350,27 @@ void App::exampleGallery() {
         else
             ImGui::TextWrapped("%s", tr("Captured from a running cartridge."));
     };
-    if (exampleStyle && ImGui::GetContentRegionAvail().x >= 720 * uiUnit() &&
+    auto *original = exampleStyle ? exampleTexture(game, 0) : nullptr;
+    auto *variant = original ? exampleTexture(game, exampleStyle) : nullptr;
+    if (variant)
+        ImGui::Checkbox(tr("Sliding comparison"), &splitPictures);
+    if (variant && splitPictures) {
+        float w = std::min(720.f * uiUnit(), ImGui::GetContentRegionAvail().x);
+        ImGui::TextWrapped("%s   /   %s", tr(Examples[0].label), tr(Examples[exampleStyle].label));
+        ImVec2 p = ImGui::GetCursorScreenPos(), size{w, w * 9 / 16};
+        ImGui::InvisibleButton("##dragDivider", size);
+        if (ImGui::IsItemActive())
+            splitPosition = std::clamp(int(std::lround(100 * (ImGui::GetIO().MousePos.x - p.x) / w)), 0, 100);
+        float u = splitPosition * .01f;
+        auto *d = ImGui::GetWindowDrawList();
+        d->AddImage((ImTextureID)(intptr_t)original, p, p + ImVec2(w * u, size.y), {0, 0}, {u, 1});
+        d->AddImage((ImTextureID)(intptr_t)variant, p + ImVec2(w * u, 0), p + size, {u, 0}, {1, 1});
+        auto x = p.x + w * u;
+        d->AddLine({x, p.y}, {x, p.y + size.y}, IM_COL32(174, 255, 225, 255), 2 * uiUnit());
+        d->AddCircleFilled({x, p.y + size.y * .5f}, 5 * uiUnit(), IM_COL32(174, 255, 225, 255));
+        ImGui::SetNextItemWidth(w);
+        ImGui::SliderInt("##compareSlider", &splitPosition, 0, 100, "%d%%");
+    } else if (exampleStyle && ImGui::GetContentRegionAvail().x >= 720 * uiUnit() &&
         ImGui::BeginTable("##example-comparison", 2)) {
         ImGui::TableNextColumn();
         picture(0);

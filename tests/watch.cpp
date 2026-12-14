@@ -26,6 +26,12 @@ int main() {
                         check(std::hypot(x - side * .5f, y - side * .5f) + a.w * .5f <=
                                   side * .486f,
                               "Every round target remains inside the watch circle");
+                        SDL_FRect focus{side * (1 - WatchFocusWidth) * .5f - 2,
+                                        side * WatchFocusTop - 2, side * WatchFocusWidth + 4,
+                                        side * WatchFocusHeight + 4};
+                        SDL_FRect target{a.x, a.y, a.w, a.h};
+                        check(!SDL_HasIntersectionF(&target, &focus),
+                              "The flat atlas camera remains clear of every touch target");
                         for (int j = 0; j < i; ++j) {
                             auto b = layout.buttons[j].rect;
                             check(std::hypot(x - b.x - b.w * .5f, y - b.y - b.h * .5f) >=

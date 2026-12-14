@@ -1,5 +1,15 @@
 # Releases
 
+## 0.15.0
+
+- Practise a short section in any of the six games. The in-memory start point, retry counter and frame clock leave the numbered save slots free. A rewind makes a run ineligible for a personal best.
+- Browse dated thumbnails, save into the first unused slot and undo the last manual load or retry. A damaged file cannot replace the current game through the gallery.
+- Switch back and forth between two looks without changing sound or controls. Compare local screenshots with a draggable divider.
+- Adjust phone and tablet controls in Simple mode. A Wear OS overview can place a flat live camera and a position pointer above a panoramic map. The touch layout leaves that space clear.
+- Choose screen, arcade table or curved gallery directly in spatial settings. The three presets keep passthrough and hand tracking preferences.
+- Skip a duplicate cartridge read, reuse reversed audio buffers and defer unnecessary camera texture uploads.
+- The ten localized guides now include practice controls. [38 changements en français](docs/fr/NOUVEAUTES-0.15.0.md) · [Validation](docs/TEST_REPORT.md)
+
 ## 0.14.0
 
 - Play directly from the collection or resume the running game. Local screenshots illustrate both the library and five presets. Simple and Advanced are always one tap apart in settings. Camera settings now work in Simple mode.

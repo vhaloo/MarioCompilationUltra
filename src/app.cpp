@@ -245,6 +245,7 @@ App::~App() {
             SDL_GameControllerClose(p);
     if (renderer) {
         clearExampleTextures();
+        clearSlotImages();
         gpuTimer.release();
         nativeBlitter.reset();
         worldBlitter.reset();
@@ -376,6 +377,7 @@ void App::invalidateGraphics(bool deviceReset) {
     insetBlitter->invalidate(deviceReset);
     if (deviceReset) {
         clearExampleTextures();
+        clearSlotImages();
         SDL_SetRenderTarget(renderer, nullptr);
         for (auto texture : {nativeTex, worldTex, backgroundTex, frameTarget, sceneTarget,
                              watchTarget, voxelTex, volumeHudTex})
@@ -469,6 +471,22 @@ void App::events() {
         }
         if (editing)
             continue;
+        if (!menu && core.loaded && (mod & KMOD_CTRL) &&
+            (k == SDLK_p || k == SDLK_r || k == SDLK_t || k == SDLK_z || k == SDLK_s || k == SDLK_b)) {
+            if (k == SDLK_p)
+                sessionAction("mark");
+            else if (k == SDLK_r)
+                sessionAction("retry");
+            else if (k == SDLK_t)
+                sessionAction("finish");
+            else if (k == SDLK_z)
+                sessionAction("undo");
+            else if (k == SDLK_s)
+                saveFirstFree();
+            else
+                swapLook();
+            continue;
+        }
         if (k == SDLK_F10)
             toggleMenu();
         if (k == SDLK_RETURN && (mod & KMOD_ALT)) {
@@ -539,6 +557,8 @@ void App::input() {
     add(k[SDL_SCANCODE_S], 9);
     add(k[SDL_SCANCODE_C], 10);
     add(k[SDL_SCANCODE_V], 11);
+    if (SDL_GetModState() & KMOD_CTRL)
+        b = 0;
     core.buttons[0] = b;
     core.buttons[1] = 0;
     bool any = b != 0;
@@ -705,20 +725,15 @@ bool App::play(const std::string &id, bool resume) {
         message = tr("Import the cartridge first.", "Importe d'abord la cartouche.");
         return false;
     }
-    bool hasResume = false;
-    try {
-        auto cart = readRom(it->second);
-        auto f = settings.dataDir / "states" / (hex32(cart.checksum) + "_" + id + "_0.mstate");
-        hasResume = resume && settings.autoResume && fs::exists(f);
-    } catch (...) {
-    }
     if (!core.load(it->second, id, resume)) {
         message = core.status;
         return false;
     }
     // A present but corrupt/incompatible resume file must still use the normal
     // cartridge selection path after Core falls back to a fresh boot.
-    hasResume = hasResume && core.status == "State restored";
+    practice = {};
+    previousPicture.reset();
+    const bool hasResume = core.resumed;
     world.reset();
     volumeScene.clear();
     volumeView = {};
@@ -799,7 +814,8 @@ void App::tick() {
     rewinding = settings.rewind && rewindHeld;
     uint64_t began = SDL_GetPerformanceCounter();
     if (rewinding) {
-        core.rewind();
+        if (core.rewind())
+            practice.clean = false;
         simulationWorkMs +=
             1000. * (SDL_GetPerformanceCounter() - began) / SDL_GetPerformanceFrequency();
         return;
@@ -890,6 +906,15 @@ void App::background() {
     }
     if (SDL_RenderCopy(renderer, backgroundTex, nullptr, nullptr))
         clearViewport();
+}
+void App::ensureNative() {
+    if (!nativeTex || nativeVersion != core.imageVersion) {
+        uint64_t before = textureUploads;
+        updateTexture(nativeTex, nw, nh, core.width, core.height, core.native);
+        if (textureUploads != before)
+            ++nativeContentVersion;
+        nativeVersion = core.imageVersion;
+    }
 }
 void App::drawGame() {
     volumeDrawn = false;
@@ -1008,15 +1033,8 @@ void App::drawGame() {
     }
     // A clean overview and a 3D scene need no 2D overlay. Keep the source
     // ready only when the live camera or the optional close-up will sample it.
-    const bool needsCamera = (!volumeRendered && !world.cleanOverview) ||
-                             (world.expanded && settings.view >= 3 && settings.inset);
-    if (needsCamera && (!nativeTex || nativeVersion != core.imageVersion)) {
-        uint64_t before = textureUploads;
-        updateTexture(nativeTex, nw, nh, core.width, core.height, core.native);
-        if (textureUploads != before)
-            ++nativeContentVersion;
-        nativeVersion = core.imageVersion;
-    }
+    if (!volumeRendered && !world.cleanOverview)
+        ensureNative();
     if (world.expanded && !volumeRendered) {
         if (!world.canvasRasterized) {
             // Unsupported scenes or a failed volume allocation still have an
@@ -1148,6 +1166,7 @@ void App::drawGame() {
                 return;
             }
         }
+        ensureNative();
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
         for (int spread = 8; spread >= 2; spread -= 2) {
             SDL_FRect shadow{insetRect.x - spread, insetRect.y - spread, w + spread * 2,
@@ -1160,7 +1179,7 @@ void App::drawGame() {
         SDL_RenderFillRectF(renderer, &border);
         if (!deferNative)
             insetBlitter->copy(nativeTex, core.width, core.height, insetRect, settings.filter,
-                               core.imageVersion);
+                               nativeContentVersion);
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
     }
 }
@@ -1190,6 +1209,9 @@ void App::defaultsButton(Defaults group) {
         request(6, int(group));
 }
 void App::applyDefaults(Defaults group) {
+    if (group == Defaults::All || group == Defaults::Camera || group == Defaults::Screen ||
+        group == Defaults::Spatial)
+        previousPicture.reset();
     settings.restoreDefaults(group);
     if (group == Defaults::Camera) {
         volumeView = {};
@@ -1237,6 +1259,7 @@ void App::profileOperation(bool load, int slot) {
             resolution = AdaptiveResolution{};
             lastCompose = ~uint64_t(0);
             releaseInput = true;
+            previousPicture.reset();
             persistOptions("Option profile applied.");
         } else {
             settings.saveProfile(slot);
@@ -1466,6 +1489,7 @@ void App::optionContent() {
                 settings.watchZoom = 1000;
             if (button("Full level map", nullptr, {-1, 0}))
                 settings.watchZoom = 0;
+            tick("Live close-up in atlas", settings.inset);
         } else {
             choice("View", settings.view,
                    {"Original framing", "Panorama", "Pixel world", "Stage atlas", "Full level map"});
@@ -1625,13 +1649,25 @@ void App::optionContent() {
                "Special projections use original framing."));
     }
     if (tab == 3) {
+        if (core.loaded)
+            practiceUi();
+        bool row = !settings.advancedOptions && ImGui::GetContentRegionAvail().x > 45 * ImGui::GetFontSize() &&
+                   ImGui::BeginTable("##sessionControls", 3, ImGuiTableFlags_SizingStretchSame);
+        if (row)
+            ImGui::TableNextColumn();
         check("Automatic resume", "Reprise automatique", settings.autoResume);
         if (settings.advancedOptions) {
             check("Enable rewind", nullptr, settings.rewind);
             check("Pause when unfocused", "Pause en quittant la fenêtre", settings.pauseFocus);
         }
+        if (row)
+            ImGui::TableNextColumn();
         slider("Volume", "Volume", settings.volume, 0, 100);
+        if (row)
+            ImGui::TableNextColumn();
         check("Mute", "Couper le son", settings.mute);
+        if (row)
+            ImGui::EndTable();
         ImGui::Separator();
         ImGui::TextWrapped(
             "%s",
@@ -1639,27 +1675,8 @@ void App::optionContent() {
                "Les sauvegardes sont séparées des cartouches originales et de celles de tes "
                "émulateurs."));
         ImGui::BeginDisabled(!core.loaded);
-        for (int i = 1; i <= 9; i++) {
-            ImGui::PushID(i);
-            bool occupied = core.loaded && fileAvailable(core.statePath(i));
-            ImGui::Text("%s %d · %s", tr("Slot", "Emplacement"), i,
-                        occupied ? tr("Saved", "Enregistré") : tr("Empty", "Vide"));
-            if (!mobileActive())
-                ImGui::SameLine(290);
-            float saveWidth =
-                mobileActive()
-                    ? (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) /
-                          (2 * uiUnit())
-                    : 0;
-            if (button("Save", "Enregistrer", {saveWidth, 0}))
-                request(1, i);
-            ImGui::SameLine();
-            ImGui::BeginDisabled(!occupied);
-            if (button("Load", "Charger", {saveWidth, 0}))
-                request(2, i);
-            ImGui::EndDisabled();
-            ImGui::PopID();
-        }
+        if (core.loaded)
+            saveCards();
         if (button("Restart cartridge", "Redémarrer la cartouche"))
             request(5);
         ImGui::EndDisabled();
@@ -1668,6 +1685,10 @@ void App::optionContent() {
         if (mobileActive() && !settings.advancedOptions) {
             choice("Touch controls", settings.touchMode, {"Automatic", "Always visible", "Hidden"});
             tick("Left-handed controls", settings.touchLeftHanded);
+            if (!watchActive()) {
+                slider("Touch button size", nullptr, settings.touchScale, 70, 140);
+                slider("Touch opacity", nullptr, settings.touchOpacity, 20, 100);
+            }
         }
         if (settings.advancedOptions)
             slider("Stick dead zone (%)", "Zone morte du stick (%)", settings.deadzone, 5, 60);
@@ -2062,18 +2083,16 @@ void App::dialogs() {
             ImGui::CloseCurrentPopup();
             if (action == 1)
                 core.save(dialogSlot);
-            if (action == 2) {
-                core.loadState(dialogSlot);
-                world.reset();
-                bootstrap = false;
-            }
+            if (action == 2)
+                sessionAction("load", dialogSlot);
             if (action == 3)
                 play(pendingGame);
             if (action == 4)
                 quit = true;
             if (action == 5) {
+                practice = {};
                 core.reset();
-                world.reset();
+                syncAfterRestore();
                 bootstrap = core.cart.family == Family::AllStars ||
                             core.cart.family == Family::AllStarsWorld;
                 bootstrapAge = 0;
@@ -2160,6 +2179,7 @@ void App::render(bool retainFrame) {
             settings.volumeMode = 0;
         }
     }
+    focusDrawn = false;
     bool cleanProjection = settings.projectionCleanScene || watchFrame;
     SDL_SetRenderDrawColor(
         renderer, settings.projectionTransparent ? 0 : 12, settings.projectionTransparent ? 0 : 19,
@@ -2285,6 +2305,8 @@ void App::render(bool retainFrame) {
                             float(watchWidth) / watchHeight, lens, watchRound(), curve,
                             settings.adaptiveResolution ? resolution.level() : 0))
             SDL_RenderCopy(renderer, watchTarget, nullptr, &watchOutput);
+        else if (watchPersistent.inset && watchZoomCurrent < .18f && !settings.volumeMode)
+            atlasFocus(fullWidth, fullHeight);
         gameViewport = watchOutput;
         settings = std::move(watchPersistent);
     }
@@ -2336,6 +2358,8 @@ void App::render(bool retainFrame) {
             }
     }
     ImGui::NewFrame();
+    if (!menu && core.loaded && practice.running && !settings.projectionCleanScene)
+        practiceClock();
     if (!menu && world.expanded && !cleanProjection) {
         auto &sc = world.scene;
         auto &cv = world.canvas;
@@ -2619,6 +2643,13 @@ void App::report(const fs::path &p, double elapsed) const {
       << ",\n\"watch\":" << (watchActive() ? "true" : "false")
       << ",\n\"watch_round\":" << (watchRound() ? "true" : "false")
       << ",\n\"watch_crown\":" << (mobileDisplay.rotary ? "true" : "false")
+      << ",\n\"practice_running\":" << practice.running
+      << ",\n\"practice_clean\":" << practice.clean
+      << ",\n\"practice_attempts\":" << practice.attempts
+      << ",\n\"practice_best_frames\":" << practice.best
+      << ",\n\"practice_last_frames\":" << practice.last
+      << ",\n\"practice_undo\":" << practice.canUndo(core)
+      << ",\n\"watch_focus\":" << focusDrawn
       << ",\n\"watch_zoom\":" << settings.watchZoom << ",\n\"watch_curve\":" << settings.watchCurve
       << ",\n\"watch_lens_strength\":" << (watchRound() ? watchLensStrength(static_cast<WatchCurve>(settings.watchCurve), watchZoomCurrent) : 0)
       << ",\n\"thermal_status\":" << thermalStatus
@@ -2746,11 +2777,20 @@ void App::scriptCommand(const std::string &cmd, const std::string &value) {
     else if (cmd == "save")
         core.save(std::stoi(value));
     else if (cmd == "load") {
-        core.loadState(std::stoi(value));
-        world.reset();
-        bootstrap = false;
-    } else if (cmd == "rewind") {
-        core.rewind();
+        int slot = std::stoi(value);
+        if (slot >= 0 && slot <= 9)
+            sessionAction("load", slot);
+    } else if (cmd == "practice")
+        sessionAction(value);
+    else if (cmd == "quickSave")
+        saveFirstFree();
+    else if (cmd == "look")
+        setLook(std::stoi(value));
+    else if (cmd == "lookBack")
+        swapLook();
+    else if (cmd == "rewind") {
+        if (core.rewind())
+            practice.clean = false;
     } else if (cmd == "capture")
         capture(fs::u8path(value));
     else if (cmd == "background")

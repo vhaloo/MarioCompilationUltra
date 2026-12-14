@@ -39,19 +39,21 @@ MobileLayout watchLayout(int width, int height, float density, bool leftHanded, 
     add(TouchMenu, "Options", .49f, .08f, .045f);
     if (!controls)
         return out;
+    // Keep the upper centre clear for the atlas camera, even at 110% scale.
+    // Never move a button under a held finger when the crown turns.
     add(TouchDpad, "", .25f, .60f, .17f);
     add(1, "Y", .61f, .56f, .075f);
     add(0, "B", .73f, .74f, .075f);
     add(8, "A", .84f, .52f, .075f);
-    add(9, "X", .72f, .34f, .075f);
-    add(10, "L", .24f, .30f, .06f);
-    add(11, "R", .53f, .19f, .06f);
+    add(9, "X", .76f, .364f, .075f);
+    add(10, "L", .25f, .30f, .06f);
+    add(11, "R", .79f, .203f, .06f);
     add(2, "Select", .43f, .86f, .045f);
     add(3, "Start", .60f, .86f, .045f);
     add(TouchZoomOut, "-", .10f, .40f, .04f);
     add(TouchZoomIn, "+", .87f, .68f, .04f);
-    add(TouchRewind, "Rewind", .49f, .35f, .045f);
-    add(TouchView, "View modes", .37f, .20f, .04f);
+    add(TouchRewind, "Rewind", .128f, .282f, .045f);
+    add(TouchView, "View modes", .252f, .16f, .04f);
     return out;
 }
 float watchLensStrength(WatchCurve shape, float zoom) {

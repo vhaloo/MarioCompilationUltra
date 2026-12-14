@@ -1,5 +1,6 @@
 #pragma once
 #include "world.h"
+#include "practice.h"
 #include "localization.h"
 #include "presentation.h"
 #include <SDL.h>
@@ -168,6 +169,31 @@ class App {
     void exampleGallery();
     void startExamples();
     void renderNextExample();
+    Practice practice;
+    struct SaveCard {
+        SDL_Texture *image = nullptr;
+        bool scanned = false, invalid = false;
+        char date[24]{};
+    };
+    std::array<SaveCard, 10> cards{};
+    uint64_t cardsRevision = ~uint64_t(0);
+    void clearSlotImages();
+    void saveCards();
+    void saveFirstFree();
+    void readCard(int slot);
+    void practiceUi();
+    void practiceClock();
+    void sessionAction(const std::string &action, int slot = -1);
+    void syncAfterRestore();
+    void ensureNative();
+    void atlasFocus(int w, int h);
+    bool focusDrawn = false;
+    std::unique_ptr<Settings> previousPicture;
+    VoxelView previousCamera;
+    int previousStyle = 0, splitPosition = 50;
+    bool splitPictures = false;
+    void setLook(int i);
+    void swapLook();
     void clearExampleTextures();
     bool exampleImage(int game, int style, float width);
     bool exampleForSetting(const char *key, float width);

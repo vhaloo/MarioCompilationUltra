@@ -162,7 +162,7 @@ bool Core::load(const fs::path &p, const std::string &id, bool resume) {
             return false;
         readSram();
         if (resume && settings.autoResume && fs::exists(statePath(0)))
-            loadState(0);
+            resumed = loadState(0);
         return true;
     } catch (const std::exception &e) {
         status = e.what();
@@ -212,6 +212,8 @@ bool Core::loadBytes(Cartridge c, const std::string &id) {
         return false;
     }
     loaded = true;
+    resumed = false;
+    ++saveRevision;
     frame = 0;
     // Texture/scene caches use this version across cartridge changes too.
     ++imageVersion;
@@ -301,7 +303,7 @@ void Core::tick() {
     unsigned previousWidth = width, previousHeight = height;
     bool captured = settings.rewind && captureRaw(engineStateBytes);
     frameAudio.clear();
-    recordingAudio = settings.rewind;
+    recordingAudio = captured && settings.rewindAudio && !settings.mute && (device || headless);
     retro_run();
     recordingAudio = false;
     ++frame;
@@ -415,7 +417,7 @@ std::vector<uint8_t> Core::state(bool fastRewind) const {
     // Return an independent save while retaining the compression buffer for reuse.
     return std::vector<uint8_t>(b.begin(), b.begin() + 32 + packedSize);
 }
-bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
+bool Core::decodeState(const std::vector<uint8_t> &b, std::vector<uint8_t> &raw) const {
     if (!loaded || b.size() < 32 || b.size() > 4 * 1024 * 1024)
         return false;
     bool current = !std::memcmp(b.data(), "MCUFRM3", 8) || !std::memcmp(b.data(), "MCUFRM4", 8);
@@ -428,7 +430,6 @@ bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
         count != w * h || !w || !h ||
         bytes != engineSize + count * 4 + (current ? PresentationBytes : 0) || bytes > 4 * 1024 * 1024)
         return false;
-    auto &raw = stateScratch;
     raw.resize(bytes);
     uLongf size = uLongf(bytes);
     if (fastRewind) {
@@ -440,9 +441,13 @@ bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
     } else if (uncompress(raw.data(), &size, b.data() + 32, uLong(b.size() - 32)) != Z_OK ||
                size != bytes)
         return false;
-    if (crc(raw) != u32(b, 28))
+    return crc(raw) == u32(b, 28);
+}
+bool Core::restore(const std::vector<uint8_t> &b, bool flushAudio) {
+    if (!decodeState(b, stateScratch))
         return false;
-    if (!restoreRaw(raw, engineSize, unsigned(w), unsigned(h), current, flushAudio))
+    const bool current = b[6] == '3' || b[6] == '4';
+    if (!restoreRaw(stateScratch, engineStateBytes, u32(b, 16), u32(b, 20), current, flushAudio))
         return false;
     clearHistory();
     return true;
@@ -500,6 +505,7 @@ bool Core::save(int n) {
         put(28, 0x1bcc369e);
         out.insert(out.end(), b.begin(), b.end());
         atomicWrite(statePath(n), out);
+        ++saveRevision;
         status = n ? "State saved" : "Automatic resume saved";
         return true;
     } catch (const std::exception &e) {
@@ -507,18 +513,54 @@ bool Core::save(int n) {
         return false;
     }
 }
+std::vector<uint8_t> Core::readSlot(int n) const {
+    if (!loaded || n < 0 || n > 9)
+        throw std::runtime_error("Save slot is empty");
+    auto b = readFile(statePath(n), 4 * 1024 * 1024);
+    if (b.size() < 32 || std::memcmp(b.data(), "MCU-SNES-STATE1", 15) ||
+        u32(b, 16) != cart.checksum || u32(b, 20) != b.size() - 32 || u32(b, 28) != 0x1bcc369e)
+        throw std::runtime_error("Save state belongs to a different cartridge or engine");
+    auto expected = u32(b, 24);
+    b.erase(b.begin(), b.begin() + 32);
+    if (crc(b) != expected)
+        throw std::runtime_error("Save state integrity check failed");
+    return b;
+}
+bool Core::slotPreview(int n, std::vector<uint32_t> &pixels, unsigned &w, unsigned &h) const {
+    // Never call retro_unserialize when browsing: even a temporary restore
+    // would disturb the sound queue, rewind chain and cartridge SRAM.
+    pixels.clear();
+    w = h = 0;
+    try {
+        auto b = readSlot(n);
+        std::vector<uint8_t> raw;
+        if (!decodeState(b, raw))
+            return false;
+        auto width = u32(b, 16), height = u32(b, 20);
+        unsigned stride = std::max(1u, (std::max(width, height) + 127) / 128);
+        w = (width + stride - 1) / stride;
+        h = (height + stride - 1) / stride;
+        pixels.resize(size_t(w) * h);
+        for (unsigned y = 0; y < h; ++y)
+            for (unsigned x = 0; x < w; ++x) {
+                size_t index = (size_t(y) * width + x) * stride;
+                std::memcpy(&pixels[size_t(y) * w + x], raw.data() + engineStateBytes + index * 4, 4);
+            }
+        return true;
+    } catch (const std::exception &) {
+        pixels.clear();
+        w = h = 0;
+        return false;
+    }
+}
 bool Core::loadState(int n) {
     try {
-        if (!loaded || !fs::exists(statePath(n))) {
+        if (!loaded || n < 0 || n > 9 || !fs::exists(statePath(n))) {
             status = "Save slot is empty";
             return false;
         }
-        auto b = readFile(statePath(n), 4 * 1024 * 1024);
-        if (b.size() < 32 || std::memcmp(b.data(), "MCU-SNES-STATE1", 15) ||
-            u32(b, 16) != cart.checksum || u32(b, 20) != b.size() - 32 || u32(b, 28) != 0x1bcc369e)
-            throw std::runtime_error("Save state belongs to a different cartridge or engine");
-        std::vector<uint8_t> raw(b.begin() + 32, b.end());
-        if (crc(raw) != u32(b, 24) || !restore(raw))
+        auto blob = readSlot(n);
+        if (!restore(blob))
             throw std::runtime_error("Save state integrity check failed");
         status = "State restored";
         return true;
@@ -568,7 +610,13 @@ bool Core::rewind() {
             clearHistory();
     }
     if (device && !headless && !settings.mute && settings.rewindAudio && !entry.pcm.empty()) {
-        auto reversed = reverseStereo(entry.pcm);
+        // This entry has left the history. Its PCM can be reversed in place.
+        auto &reversed = entry.pcm;
+        for (size_t i = 0, frames = reversed.size() / 2; i < frames / 2; ++i) {
+            size_t other = (frames - i - 1) * 2;
+            std::swap(reversed[i * 2], reversed[other]);
+            std::swap(reversed[i * 2 + 1], reversed[other + 1]);
+        }
         for (auto &sample : reversed)
             sample = int16_t(int(sample) * settings.volume / 100);
         SDL_QueueAudio(device, reversed.data(), Uint32(reversed.size() * sizeof(int16_t)));

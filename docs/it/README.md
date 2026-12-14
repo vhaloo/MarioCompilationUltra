@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.14.0
+# Mario Compilation Ultra 0.15.0
 
 Raccolta SNES locale con interfaccia adattabile al PC e viste estese sperimentali. Snes9x emula le cartucce, incluso Super FX. Il progetto non dichiara di aver decompilato tutti i giochi.
 
-[Download e avvio dal desktop](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.14.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Download e avvio dal desktop](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.15.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Download e avvio dal desktop
 
@@ -89,15 +89,15 @@ La versione 0.8 adatta risoluzione dello scenario, griglia voxel, frequenza deco
 
 ## Telefoni e tablet Android
 
-[Telefoni e tablet Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk)
+[Telefoni e tablet Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Android-public.apk)
 
 ## Vista orologio
 
-[Vista orologio](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Wear-public.apk) · [Impostazioni illustrate](SETTINGS.md)
+[Vista orologio](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Wear-public.apk) · [Impostazioni illustrate](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## Comandi
 
@@ -122,6 +122,22 @@ Ruota di 360° con la levetta destra, Alt + frecce o trascinando sul gioco. Sul 
 ## Salvataggi e audio
 
 Ogni gioco dispone di nove slot, ripresa automatica, SRAM e riavvolgimento limitato. Scegli 24, 96 o 192 MiB. Il contatore mostra quanto puoi riavvolgere nella scena. F1–F9 caricano; Shift+F1–F9 salvano. Si verificano CRC, versione del motore e integrità. I salvataggi degli altri emulatori restano separati.
+
+### Allenamento · 0.15.0
+
+Fissa la partenza, percorri il tratto e ferma il timer sempre allo stesso punto. Spostare la partenza azzera i tempi.
+
+Il punto vale per la partita in corso. Riavvolgere esclude il tentativo dal record.
+
+Scegli in base a immagine e data. Il salvataggio rapido salta gli spazi occupati. Puoi annullare una volta l’ultimo caricamento o tentativo.
+
+- `Ctrl+P` · Imposta partenza
+- `Ctrl+R` · Riprova
+- `Ctrl+T` · Ferma il timer
+- `Ctrl+Z` · Annulla caricamento o tentativo
+- `Ctrl+S` · Salva nel primo spazio libero
+- `Ctrl+B` · Alterna con l’aspetto precedente
+
 
 ## File locali
 
@@ -169,7 +185,7 @@ Scegli di nuovo la cartuccia se il file è stato spostato o l’unità scollegat
 
 ![Quest VR / AR](screenshots/6.png)
 
-## Pacchetti e verifica · 0.14.0
+## Pacchetti e verifica · 0.15.0
 
 La mappa completa mantiene visibile il terreno sotto la telecamera in movimento. Sul touchscreen fai scorrere il pollice da Y verso B per correre e saltare insieme. Le versioni Mac sono sperimentali. Il gioco su visore Quest e orologio fisico deve ancora essere verificato.
 

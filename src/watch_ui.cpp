@@ -4,6 +4,40 @@
 #include <algorithm>
 #include <cmath>
 namespace mcu {
+// Use the blank strip above a panoramic map for a flat live camera. Position
+// the pointer in lens coordinates, never in unprojected canvas coordinates.
+void App::atlasFocus(int width, int height) {
+    auto &cv = world.canvas;
+    if (!world.expanded || !world.complete.ready || cv.worldWidth <= 0 || cv.worldHeight <= 0 ||
+        !core.width || !core.height)
+        return;
+    float top = (world.complete.y - cv.y) / cv.worldHeight;
+    float center = (world.scene.cameraX + core.width * .5f - cv.x) / cv.worldWidth;
+    if (top <= 0 || top >= 1 || center < 0 || center > 1)
+        return;
+    float side = float(std::min(width, height));
+    float y = (height - side) * .5f + side * WatchFocusTop;
+    float bottom = std::min(watchMesh.project(.5f, top).y, watchMesh.project(.25f, top).y);
+    float h = std::min(side * WatchFocusHeight, bottom - y - side * .06f);
+    if (h < side * .18f)
+        return;
+    ensureNative();
+    if (!nativeTex)
+        return;
+    float w = h * 8 / 7;
+    SDL_FRect dst{(width - w) * .5f, y, w, h};
+    SDL_FRect frame{dst.x - 2, dst.y - 2, w + 4, h + 4};
+    SDL_SetRenderDrawColor(renderer, 145, 247, 209, 255);
+    SDL_RenderFillRectF(renderer, &frame);
+    SDL_RenderCopyF(renderer, nativeTex, nullptr, &dst);
+    auto at = watchMesh.project(center, top);
+    float r = std::max(2.f, side * .012f);
+    for (int i = 0; i <= int(r); ++i) {
+        float line = at.y - r - 3 + i;
+        SDL_RenderDrawLineF(renderer, at.x - r + i, line, at.x + r - i, line);
+    }
+    focusDrawn = true;
+}
 bool App::watchEvent(const SDL_Event &e) {
     if (!watchActive() || e.type != SDL_USEREVENT || e.user.code != RotaryEvent)
         return false;
@@ -183,6 +217,7 @@ void App::watchOptions() {
         settings.watchZoom = 0;
     if (button("Original framing"))
         settings.watchZoom = 1000;
+    tick("Live close-up in atlas", settings.inset);
     slider("Crown sensitivity", settings.watchCrownSensitivity, 25, 250, "%d%%");
     tick("Reverse crown", settings.watchCrownReverse);
     ImGui::TextWrapped("%s", tr(mobileDisplay.rotary

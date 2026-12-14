@@ -190,6 +190,21 @@ void App::extrasUi() {
         }
         ImGui::TextWrapped("%s", tr("XR preview: physical headset testing is deferred. These "
                                     "preferences also prepare the Android edition."));
+        ImGui::TextWrapped("%s", tr("Scene presets"));
+        for (auto mode : {0, 4, 6}) {
+            ImGui::PushID(mode);
+            if (button(mode == 0 ? "questscreenmode" : mode == 4 ? "questpinball" : "questcurved",
+                       nullptr, {-1, 0})) {
+                settings.theater(mode);
+                resolution = AdaptiveResolution{};
+#ifdef MCU_QUEST
+                if (quest)
+                    quest->recenter();
+#endif
+                persistOptions("Appearance applied.");
+            }
+            ImGui::PopID();
+        }
 #ifdef MCU_QUEST
         if (quest) {
             quest->options();

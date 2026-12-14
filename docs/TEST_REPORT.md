@@ -1,5 +1,19 @@
 # Validation report
 
+## 0.15.0
+
+The Windows pre-release checks used isolated save directories and a virtual controller. The Windows test suite includes 116 controller and interface checks. Additional coverage includes a corrupt thumbnail, an invalid slot number, a full set of saves, a failed load followed by undo, recovery of an interrupted attempt, reversible picture settings and XR presets. The watch geometry suite checks all 14 touch targets at seven screen sizes, three scales and both handedness settings.
+
+| Test | Scope | Observation |
+| --- | --- | --- |
+| Private replay | Six locally supplied titles | 311 readbacks per pass for each title, including six angles per volume and 12 rewound and replayed frames |
+| Presentation matrix | 180 combinations of game, framing, volume and output format | No failures or divergent native checksums within each game and layout |
+| Practice sequences | Six games, each from a saved in-game position | Same native frame after a retry with identical input and after undoing a load. Rewinding excluded the attempt from the best time |
+| Map probes | 94 classic entry requests, 115 second-adventure areas, 210 third-adventure rooms, 512 World IDs, 222 Island IDs | 210 third-adventure rooms, 488 World maps and 217 Island maps expanded. The probes check selected geometry and pixels, not playthroughs |
+| Localized menus | 70 desktop and 20 mobile captures without games | No cartridges loaded, no missing glyphs reported |
+
+These are targeted checks. An unexpanded room identifier does not establish a playable stage. The suite does not claim a playthrough of every route. Phone, tablet and watch previews on Windows are separate from Android runtime tests. Physical watch and Quest verification is deferred. Both Mac packages remain experimental for interactive gameplay.
+
 ## 0.14.0
 
 ### Coverage and limits

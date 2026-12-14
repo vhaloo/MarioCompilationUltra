@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.14.0
+# Mario Compilation Ultra 0.15.0
 
 PC向けの使いやすい画面と実験的な拡張表示を備えたローカルSNESコレクションです。Super FXを含むカートリッジの動作はSnes9xが再現します。全作品を逆コンパイルしたものではありません。
 
-[ダウンロードとデスクトップからの起動](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.14.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[ダウンロードとデスクトップからの起動](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.15.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## ダウンロードとデスクトップからの起動
 
@@ -89,15 +89,15 @@ sh ./Install-Linux.sh
 
 ## Androidスマートフォンとタブレット
 
-[Androidスマートフォンとタブレット](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk)
+[Androidスマートフォンとタブレット](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Android-public.apk)
 
 ## 時計の表示
 
-[時計の表示](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Wear-public.apk) · [図解設定ガイド](SETTINGS.md)
+[時計の表示](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Wear-public.apk) · [図解設定ガイド](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## 操作
 
@@ -122,6 +122,22 @@ View/Back: 設定 · LT: 巻き戻し · RT: Select<br>
 ## 保存とサウンド
 
 各ゲームに手動9スロット、自動再開、バッテリーSRAM、制限付き巻き戻しがあります。メモリは24、96、192 MiBから選べます。巻き戻せる時間は画面のタイマーで確認できます。F1～F9で読み込み、Shift+F1～F9で保存します。状態はカートリッジCRC、エンジン版、整合性を確認します。他のエミュレーターの保存とは別に管理します。
+
+### 練習 · 0.15.0
+
+開始地点を設定し、毎回同じ目印で計測を止めます。開始地点を移すと記録がリセットされます。
+
+開始地点はこのプレイ中だけ有効です。巻き戻すとベストタイムの対象外になります。
+
+画像と日時で保存先を選べます。クイックセーブは空き枠だけを使います。直前のロードか再挑戦を一度だけ取り消せます。
+
+- `Ctrl+P` · 開始地点を設定
+- `Ctrl+R` · 再挑戦
+- `Ctrl+T` · 計測を終了
+- `Ctrl+Z` · ロードや再挑戦を取り消す
+- `Ctrl+S` · 最初の空き枠に保存
+- `Ctrl+B` · 直前の表示と切り替える
+
 
 ## ローカルファイル
 
@@ -169,7 +185,7 @@ View/Back: 設定 · LT: 巻き戻し · RT: Select<br>
 
 ![Quest VR / AR](screenshots/6.png)
 
-## 配布パッケージと検証 · 0.14.0
+## 配布パッケージと検証 · 0.15.0
 
 全体マップではカメラが動いても地形が表示されます。タッチ操作では親指をYからBへ滑らせると、走りながらジャンプできます。Mac版は実験版です。Questと腕時計の実機でのプレイは未検証です。
 

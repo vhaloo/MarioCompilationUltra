@@ -71,6 +71,8 @@ struct Settings {
     void clamp();
     void restoreDefaults(Defaults group);
     void applyAppearance(Appearance look);
+    void swapPicture(Settings &other);
+    void theater(int mode);
     fs::path profilePath(int slot) const;
     void saveProfile(int slot) const;
     bool loadProfile(int slot);

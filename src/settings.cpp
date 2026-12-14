@@ -43,6 +43,43 @@ void Settings::applyAppearance(Appearance look) {
                 : look == Appearance::Panorama ? 780
                                                : 620;
 }
+// Swap exactly the picture fields owned by applyAppearance. Audio, language,
+// controller layout, data paths and XR privacy preferences belong to the user.
+void Settings::swapPicture(Settings &other) {
+    auto exchange = [&](auto... field) { (std::swap(this->*field, other.*field), ...); };
+    exchange(&Settings::view, &Settings::volumeMode, &Settings::zoom,
+             &Settings::zoomOut, &Settings::panoramaHeight, &Settings::filter,
+             &Settings::aspect, &Settings::scanlines, &Settings::background,
+             &Settings::blur, &Settings::brightness, &Settings::softEdges,
+             &Settings::inset, &Settings::freeze, &Settings::cameraMode,
+             &Settings::cameraX, &Settings::cameraY, &Settings::locator,
+             &Settings::guide, &Settings::minimap, &Settings::enemyMarkers,
+             &Settings::showHud, &Settings::enemyPreview, &Settings::bossPreview,
+             &Settings::objectPreview, &Settings::spawnLabels, &Settings::enemyOpacity,
+             &Settings::smoothMap, &Settings::desktopPresentation, &Settings::desktopCrtStrength,
+             &Settings::desktopFrameScale, &Settings::volumeDepth, &Settings::volumeSpacing,
+             &Settings::volumeAngle, &Settings::volumeTilt, &Settings::volumeRound,
+             &Settings::watchCurve, &Settings::watchZoom);
+}
+void Settings::theater(int mode) {
+    if (mode != 0 && mode != 4 && mode != 6)
+        return;
+    questMode = mode;
+    questScale = 100;
+    questWidth = mode == 6 ? 420 : 320;
+    questDistance = mode == 6 ? 240 : 220;
+    questHeight = questTilt = 0;
+    if (mode == 4) {
+        questCabinetWidth = 140;
+        questCabinetHeight = 85;
+        questCabinetTilt = 12;
+    }
+    if (mode == 6)
+        questCurve = 90;
+    questShader = 2;
+    questAdaptive = adaptiveResolution = questFoveation = true;
+    performanceReserve = std::max(performanceReserve, 35);
+}
 void Settings::restoreDefaults(Defaults group) {
     Settings defaults;
     auto restore = [&](auto... fields) { ((this->*fields = defaults.*fields), ...); };

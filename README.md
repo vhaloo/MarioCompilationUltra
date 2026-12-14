@@ -3,17 +3,17 @@
 
 [English](docs/en/README.md) · [Français](docs/fr/README.md) · [Español](docs/es/README.md) · [日本語](docs/ja/README.md) · [Deutsch](docs/de/README.md) · [Italiano](docs/it/README.md) · [Português](docs/pt/README.md) · [Русский](docs/ru/README.md) · [简体中文](docs/zh/README.md) · [한국어](docs/ko/README.md)
 
-# Mario Compilation Ultra 0.14.0
+# Mario Compilation Ultra 0.15.0
 
 A local SNES collection with an adaptive PC interface and experimental world views. Snes9x supplies the cartridge simulation, including Super FX. No decompilation of every game is claimed.
 
-[Download and desktop startup](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.14.0) · [HTML](docs/en/guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Download and desktop startup](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.15.0) · [HTML](docs/en/guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Download and desktop startup
 
 | Windows x64 | Linux x64 | macOS Intel x64 | macOS Apple Silicon arm64 |
 |---|---|---|---|
-| [ZIP](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-windows-x64.zip) | [ZIP](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-linux-x64.zip) | [ZIP — experimental](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-macos-x64.zip) | [ZIP — experimental](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-macos-arm64.zip) |
+| [ZIP](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-windows-x64.zip) | [ZIP](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-linux-x64.zip) | [ZIP — experimental](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-macos-x64.zip) | [ZIP — experimental](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-macos-arm64.zip) |
 
 All four packages contain all ten interface languages, illustrated guides, licences and original desktop icons.
 
@@ -95,15 +95,15 @@ Version 0.8 adapts scenery resolution, voxel grid, decorative cadence and VR sha
 
 ## Android phones and tablets
 
-[Android phones and tablets](docs/en/MOBILE.md) · [HTML](docs/en/mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Android-public.apk)
+[Android phones and tablets](docs/en/MOBILE.md) · [HTML](docs/en/mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Android-public.apk)
 
 ## Watch view
 
-[Watch view](docs/en/WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Wear-public.apk) · [Illustrated settings](docs/en/SETTINGS.md)
+[Watch view](docs/en/WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Wear-public.apk) · [Illustrated settings](docs/en/SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.14.0/MarioCompilationUltra-0.14.0-Quest-public.apk) · [Quest VR / AR](docs/en/XR.md) · [HTML](docs/en/xr.html) · [Parity](docs/PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Quest-public.apk) · [Quest VR / AR](docs/en/XR.md) · [HTML](docs/en/xr.html) · [Parity](docs/PARITY.md)
 
 ## Controls
 
@@ -128,6 +128,22 @@ Orbit through 360° with the right stick, Alt + arrows, or a drag across the gam
 ## Saves & sound
 
 Nine manual slots per game, automatic resume, battery SRAM and a bounded rewind history are available. Choose 24, 96 or 192 MiB. The rewind timer shows how much history this scene has retained. F1–F9 load; Shift+F1–F9 save. States are checked against cartridge CRC, engine version and integrity. Your other emulators’ saves are kept separate.
+
+### Practice · 0.15.0
+
+Mark the start, play a section, then stop the timer at the same landmark each time. Moving the start resets the times.
+
+Points last until restart. Rewound runs do not count towards your best time.
+
+Choose a slot by its picture and date. Quick save skips occupied slots. You can undo the last load or retry once during play.
+
+- `Ctrl+P` · Set a start point
+- `Ctrl+R` · Try again
+- `Ctrl+T` · Stop timer
+- `Ctrl+Z` · Undo load or retry
+- `Ctrl+S` · Save in first free slot
+- `Ctrl+B` · Swap with previous look
+
 
 ## Local files
 
@@ -175,7 +191,7 @@ Choose cartridge again if its file was moved or a drive is disconnected. ZIPs mu
 
 ![Quest VR / AR](docs/en/screenshots/6.png)
 
-## Packages and validation · 0.14.0
+## Packages and validation · 0.15.0
 
 Full map keeps the terrain visible beneath the moving camera. On touchscreens, slide a thumb from Y toward B to run and jump together. The Mac builds are experimental. Physical Quest and watch gameplay are unverified.
 

@@ -10,6 +10,9 @@ enum class WatchCurve { Flat, Gentle, Edge, Fisheye };
 float watchLensStrength(WatchCurve curve, float zoom);
 MobileLayout watchLayout(int width, int height, float density, bool leftHanded, bool controls,
                          int scale = 100);
+// Normalized camera reservation within the inscribed display square.
+constexpr float WatchFocusTop = .15f, WatchFocusHeight = .24f;
+constexpr float WatchFocusWidth = WatchFocusHeight * 8 / 7;
 // Independent square-to-disc projection inspired by OrbitEmu's display behavior.
 // Only the game texture is warped; controls and text retain their geometry.
 class WatchLens {
