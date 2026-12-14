@@ -11,6 +11,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#include "game_priority.h"
 #endif
 using namespace mcu;
 int run(const std::vector<std::string> &args, fs::path &restart,
@@ -161,6 +162,9 @@ int run(const std::vector<std::string> &args, fs::path &restart,
     double accumulator = 0;
     uint16_t held = 0;
     uint64_t liveReportAt = 0;
+#ifdef _WIN32
+    GamePriority<> gamePriority;
+#endif
     for (int i = 0; !app.quit && (o.frames < 0 || i < o.frames); i++) {
         app.events();
         if (i == 1)
@@ -194,6 +198,11 @@ int run(const std::vector<std::string> &args, fs::path &restart,
         }
         if (!o.script.empty())
             app.core.buttons[0] = held;
+#ifdef _WIN32
+        // Explicit real-time playback follows the same pacing in hidden benchmarks.
+        gamePriority.update(o.realtime && app.settings.adaptiveResolution && app.core.loaded &&
+                            !app.menu && !app.backgrounded && (app.focused || o.headless));
+#endif
         if (o.realtime) {
             auto now = std::chrono::steady_clock::now();
             double dt = std::chrono::duration<double>(now - previous).count();

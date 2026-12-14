@@ -5,6 +5,23 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#ifdef _WIN32
+#include "game_priority.h"
+struct TestScheduler {
+    static constexpr int normal = 1, foreground = 2;
+    int &level;
+    int &writes;
+    bool refused = false;
+    int current() const { return level; }
+    bool set(int next) const {
+        ++writes;
+        if (refused)
+            return false;
+        level = next;
+        return true;
+    }
+};
+#endif
 using namespace mcu;
 static int checks = 0;
 static void check(bool value, const char *message) {
@@ -40,6 +57,36 @@ static std::vector<uint32_t> reference(std::vector<uint32_t> p, int w, int h, in
 }
 int main() {
     try {
+#ifdef _WIN32
+        int level = 1, writes = 0;
+        {
+            GamePriority<TestScheduler> priority({level, writes});
+            priority.update(false);
+            priority.update(true);
+            priority.update(true);
+            check(level == 2 && writes == 1, "Only adjust once on entering play");
+            priority.update(false);
+            check(level == 1 && writes == 2, "Restore ordinary scheduling on pause");
+            level = 3;
+            priority.update(true);
+            priority.update(false);
+            check(level == 3 && writes == 2, "Preserve existing custom scheduling");
+            level = 1;
+            priority.update(true);
+            level = 4;
+            priority.update(false);
+            check(level == 4 && writes == 3, "Preserve a change made during play");
+            level = 1;
+            priority.update(true);
+        }
+        check(level == 1 && writes == 5, "Restore on exit from a running game");
+        {
+            GamePriority<TestScheduler> priority({level, writes, true});
+            priority.update(true);
+            priority.update(true);
+        }
+        check(level == 1 && writes == 6, "Denied scheduling changes are optional and never spin");
+#endif
         for (int w : {1, 2, 17, 64})
             for (int h : {1, 3, 56}) {
                 std::vector<uint32_t> p(size_t(w) * h);

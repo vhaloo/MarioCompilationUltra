@@ -2,6 +2,7 @@
 
 ## 0.15.0
 
+- Windows adaptive mode gives active play a temporary above-normal priority when the process started at normal priority. It releases that request on pause, loss of focus and exit. Custom process priorities are preserved.
 - Practise a short section in any of the six games. The in-memory start point, retry counter and frame clock leave the numbered save slots free. A rewind makes a run ineligible for a personal best.
 - Browse dated thumbnails, save into the first unused slot and undo the last manual load or retry. A damaged file cannot replace the current game through the gallery.
 - Switch back and forth between two looks without changing sound or controls. Compare local screenshots with a draggable divider.
