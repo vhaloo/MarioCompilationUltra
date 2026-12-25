@@ -150,7 +150,7 @@ bool App::mobileEvent(const SDL_Event &e) {
             if (!ImGui::IsAnyItemActive() && std::abs(delta) > 1)
                 ImGui::GetIO().AddMouseWheelEvent(0, delta / std::max(1.f, 40 * density));
         }
-        if (e.type == SDL_FINGERUP)
+        if (e.type == SDL_FINGERUP && e.tfinger.fingerId == mobileScrollFinger)
             mobileScroll = false;
         return false;
     }
@@ -169,7 +169,10 @@ bool App::mobileEvent(const SDL_Event &e) {
                 volumeFinger = e.tfinger.fingerId;
             if (onControl && settings.touchHaptics && !options.mobilePreview)
                 androidVibrate();
-            switch (touch.takeAction()) {
+            int action = touch.takeAction();
+            if (watchActive() && (action == TouchZoomIn || action == TouchZoomOut || action == TouchView))
+                zoomFeedbackUntil = SDL_GetTicks64() + 1100;
+            switch (action) {
             case TouchMenu:
                 toggleMenu();
                 break;
@@ -215,8 +218,8 @@ bool App::mobileEvent(const SDL_Event &e) {
         else {
             // A very quick down/up may arrive in the same SDL event batch.
             // Deliver at least one native game tick instead of losing that tap.
-            pendingTouchButtons |= touch.buttons(touchLayout, settings.deadzone * .01f);
-            touch.up(e.tfinger.fingerId);
+            pendingTouchButtons |= touch.releaseTap(e.tfinger.fingerId, touchLayout,
+                                                    settings.deadzone * .01f);
         }
         return true;
     }

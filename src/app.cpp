@@ -223,6 +223,7 @@ void App::init() {
     resetMetrics();
 }
 void App::resetMetrics() {
+    backdropHits = backdropWrites = 0;
     simulationTicks = presentationFrames = previousPresentation = 0;
     metricsStarted = SDL_GetPerformanceCounter();
     renderTimes.clear();
@@ -330,6 +331,7 @@ void App::hotplug() {
             p = nullptr;
             previousMenu[port] = previousStart[port] = previousLeft[port] = previousRight[port] =
                 previousThumb[port] = previousBack[port] = false;
+            previousQuick[port] = 0;
             core.buttons[port] = 0;
         }
     }
@@ -361,6 +363,8 @@ void App::toggleMenu() {
     volumeFinger.reset();
     pendingTouchButtons = 0;
     menu = !menu || !core.loaded;
+    zoomFeedbackUntil = 0;
+    rewinding = false;
     releaseInput = true;
     focusPage = focusLibrary = true;
     fileStatus.clear();
@@ -434,6 +438,7 @@ void App::events() {
         if (e.type == SDL_WINDOWEVENT) {
             if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                 focused = false;
+                rewinding = false;
                 core.clearAudio();
             }
             if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
@@ -472,11 +477,14 @@ void App::events() {
         if (editing)
             continue;
         if (!menu && core.loaded && (mod & KMOD_CTRL) &&
-            (k == SDLK_p || k == SDLK_r || k == SDLK_t || k == SDLK_z || k == SDLK_s || k == SDLK_b)) {
+            (k == SDLK_p || k == SDLK_r || k == SDLK_t || k == SDLK_z || k == SDLK_s ||
+             k == SDLK_b || k == SDLK_l)) {
             if (k == SDLK_p)
                 sessionAction("mark");
             else if (k == SDLK_r)
                 sessionAction("retry");
+            else if (k == SDLK_l)
+                sessionAction("loop");
             else if (k == SDLK_t)
                 sessionAction("finish");
             else if (k == SDLK_z)
@@ -578,7 +586,7 @@ void App::input() {
                                  SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY) /
                                      32767.f,
                                  rightStick, seconds);
-        if (settings.quickControls && !menu && rightStick) {
+        if (settings.quickControls && !menu && (rightStick || previousQuick[p])) {
             uint16_t held = uint16_t(down(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) |
                             uint16_t(down(SDL_CONTROLLER_BUTTON_DPAD_LEFT)) << 1 |
                             uint16_t(down(SDL_CONTROLLER_BUTTON_DPAD_UP)) << 2 |
@@ -586,7 +594,13 @@ void App::input() {
                             uint16_t(down(SDL_CONTROLLER_BUTTON_A)) << 4 |
                             uint16_t(down(SDL_CONTROLLER_BUTTON_B)) << 5 |
                             uint16_t(down(SDL_CONTROLLER_BUTTON_X)) << 6 |
-                            uint16_t(down(SDL_CONTROLLER_BUTTON_Y)) << 7;
+                            uint16_t(down(SDL_CONTROLLER_BUTTON_Y)) << 7 |
+                            uint16_t(down(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) << 8 |
+                            uint16_t(down(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) << 9;
+            // Releasing the stick first must not turn the remaining half of
+            // a shortcut into a jump, a direction, or a rewind command.
+            if (!rightStick)
+                held &= previousQuick[p];
             uint16_t edge = held & ~previousQuick[p];
             previousQuick[p] = held;
             if (edge & 1) {
@@ -617,6 +631,10 @@ void App::input() {
                 settings.cameraMode = 1;
                 settings.freeze = false;
             }
+            if (edge & 256)
+                sessionAction("mark");
+            else if (edge & 512)
+                sessionAction("retry");
             if (held) {
                 any = true;
                 continue;
@@ -687,9 +705,9 @@ void App::input() {
     }
     core.buttons[0] |= spatialButtons;
     if (mobileActive()) {
-        core.buttons[0] |=
-            touch.buttons(touchLayout, settings.deadzone * .01f) | pendingTouchButtons;
-        pendingTouchButtons = 0;
+        core.buttons[0] |= touch.buttons(touchLayout, settings.deadzone * .01f);
+        tapOnly = pendingTouchButtons & ~core.buttons[0];
+        core.buttons[0] |= pendingTouchButtons;
     }
     any |= spatialButtons != 0;
     if (mobileActive())
@@ -697,9 +715,10 @@ void App::input() {
     if (releaseInput && !any)
         releaseInput = false;
     if (menu || backgrounded || releaseInput || !focused && settings.pauseFocus) {
+        pendingTouchButtons = tapOnly = 0;
         core.buttons[0] = core.buttons[1] = 0;
     }
-    if (settings.freeze && !menu) {
+    if (settings.freeze && !menu && !(SDL_GetModState() & KMOD_CTRL)) {
         float speed = 6;
         settings.cameraX += (k[SDL_SCANCODE_L] ? speed : 0) - (k[SDL_SCANCODE_J] ? speed : 0);
         settings.cameraY += (k[SDL_SCANCODE_K] ? speed : 0) - (k[SDL_SCANCODE_I] ? speed : 0);
@@ -732,6 +751,8 @@ bool App::play(const std::string &id, bool resume) {
     // A present but corrupt/incompatible resume file must still use the normal
     // cartridge selection path after Core falls back to a fresh boot.
     practice = {};
+    rewinding = previousSlots = false;
+    zoomFeedbackUntil = watchZoomAt = 0;
     previousPicture.reset();
     const bool hasResume = core.resumed;
     world.reset();
@@ -746,6 +767,8 @@ bool App::play(const std::string &id, bool resume) {
     menu = false;
     releaseInput = true;
     message.clear();
+    if (core.recovered)
+        notify(tr("Resumed from the previous save."));
     auto g = gameById(id);
     bootstrap = core.cart.supported && !hasResume && g && g->selector >= 0 &&
                 (core.cart.family == Family::AllStars || core.cart.family == Family::AllStarsWorld);
@@ -802,23 +825,36 @@ void App::tick() {
                                                     ? SDL_CONTROLLER_BUTTON_LEFTSHOULDER
                                                     : SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0;
     };
-    for (auto *p : pads)
-        if (p && rewindControl(p))
+    for (size_t i = 0; i < pads.size(); ++i)
+        if (pads[i] && !previousQuick[i] && rewindControl(pads[i]))
             rewindHeld = true;
 #ifdef MCU_QUEST
     if (quest && quest->simulationPaused())
         return;
 #endif
-    if (!rewinding && settings.rewind && rewindHeld)
-        rewindStartFrames = core.rewindCount();
+    bool first = !rewinding;
     rewinding = settings.rewind && rewindHeld;
+    if (first && rewinding)
+        rewindStartFrames = core.rewindCount();
     uint64_t began = SDL_GetPerformanceCounter();
+    // Input can be polled several times before a simulation tick, or only
+    // once for several catch-up ticks. A completed tap lasts exactly one tick.
+    if (mobileActive()) {
+        touch.sampled();
+        core.buttons[0] &= ~(tapOnly & ~pendingTouchButtons);
+        pendingTouchButtons = 0;
+    }
     if (rewinding) {
-        if (core.rewind())
-            practice.clean = false;
+        practice.rewind(core, first);
         simulationWorkMs +=
             1000. * (SDL_GetPerformanceCounter() - began) / SDL_GetPerformanceFrequency();
         return;
+    }
+    if (practice.loopFrames && practice.elapsed(core) >= practice.loopFrames) {
+        if (practice.repeatIfDue(core))
+            syncAfterRestore(true);
+        else
+            notify(tr("Save operation failed."));
     }
     bootstrapInput();
     core.tick();
@@ -892,17 +928,25 @@ void App::background() {
     if (backdropVersion == ~uint64_t(0) || backdropVersion < core.lastRestoreImage ||
         !backgroundTex || backdropKey != key ||
         (backdropVersion != core.imageVersion && core.imageVersion % effectCadence() == 0)) {
-        auto pixels =
-            softenBackdrop(world.ambientPixels(core), w, h,
-                           settings.background == 0 ? settings.blur / 4 : 0, settings.brightness);
-        if (pixels.empty() || SDL_UpdateTexture(backgroundTex, nullptr, pixels.data(), w * 4)) {
-            clearViewport();
-            backdropVersion = ~uint64_t(0);
-            return;
+        const auto &source = world.ambientPixels(core);
+        // Compare the actual reduced pixels, never just the emulated frame
+        // number. A rewind or a reset can revisit the same number on a new path.
+        if (backdropVersion != ~uint64_t(0) && backdropKey == key && source == backdropSource) {
+            ++backdropHits;
+        } else {
+            auto pixels = softenBackdrop(source, w, h, settings.background == 0 ? settings.blur / 4 : 0,
+                                         settings.brightness);
+            if (pixels.empty() || SDL_UpdateTexture(backgroundTex, nullptr, pixels.data(), w * 4)) {
+                clearViewport();
+                backdropVersion = ~uint64_t(0);
+                return;
+            }
+            backdropSource = source;
+            backdropKey = key;
+            ++textureUploads;
+            ++backdropWrites;
         }
-        backdropKey = key;
         backdropVersion = core.imageVersion;
-        ++textureUploads;
     }
     if (SDL_RenderCopy(renderer, backgroundTex, nullptr, nullptr))
         clearViewport();
@@ -1185,13 +1229,13 @@ void App::drawGame() {
 }
 void App::request(int action, int slot, const std::string &game) {
     fileStatus.clear();
-    if (action == 2 && !fs::exists(core.statePath(slot))) {
+    if ((action == 2 || action == 9) && !fs::exists(core.statePath(slot, action == 9))) {
         message = tr("This slot is empty.", "Cet emplacement est vide.");
         return;
     }
     if ((action == 1 && !fs::exists(core.statePath(slot))) || (!core.loaded && action == 3)) {
         if (action == 1)
-            core.save(slot);
+            saveSlot(slot);
         else
             play(game);
         return;
@@ -2065,7 +2109,16 @@ void App::dialogs() {
                             "sauvegardes sont conservées.",
                             "Remplacer ce profil d’options ?",
                             "Appliquer ce profil d’options aux réglages actuels ?"};
-        ImGui::TextWrapped("%s", tr(en[dialog], fr[dialog]));
+        if (dialog == 9)
+            ImGui::TextWrapped("%s", tr("Load the previous save?"));
+        else
+            ImGui::TextWrapped("%s", tr(en[dialog], fr[dialog]));
+        if (dialog == 1 || dialog == 2 || dialog == 9) {
+            if (dialogSlot)
+                ImGui::Text("%s %d", tr("Slot"), dialogSlot);
+            else
+                ImGui::TextWrapped("%s", tr("Automatic resume"));
+        }
         float confirmWidth = mobileActive() ? std::min(180.f, (ImGui::GetContentRegionAvail().x -
                                                                ImGui::GetStyle().ItemSpacing.x) /
                                                                   (2 * density))
@@ -2082,7 +2135,9 @@ void App::dialogs() {
             dialog = 0;
             ImGui::CloseCurrentPopup();
             if (action == 1)
-                core.save(dialogSlot);
+                saveSlot(dialogSlot);
+            if (action == 9)
+                sessionAction("previous", dialogSlot);
             if (action == 2)
                 sessionAction("load", dialogSlot);
             if (action == 3)
@@ -2179,7 +2234,7 @@ void App::render(bool retainFrame) {
             settings.volumeMode = 0;
         }
     }
-    focusDrawn = false;
+    focusDrawn = focusOutline = false;
     bool cleanProjection = settings.projectionCleanScene || watchFrame;
     SDL_SetRenderDrawColor(
         renderer, settings.projectionTransparent ? 0 : 12, settings.projectionTransparent ? 0 : 19,
@@ -2457,6 +2512,8 @@ void App::render(bool retainFrame) {
     hintUi();
     if (mobileActive())
         mobileOverlay();
+    if (watchActive() && !menu && core.loaded && !settings.projectionCleanScene)
+        watchZoomFeedback();
     if (rewinding && settings.rewindIndicator && !menu && core.loaded)
         rewindUi();
     helpUi();
@@ -2648,8 +2705,13 @@ void App::report(const fs::path &p, double elapsed) const {
       << ",\n\"practice_attempts\":" << practice.attempts
       << ",\n\"practice_best_frames\":" << practice.best
       << ",\n\"practice_last_frames\":" << practice.last
+      << ",\n\"loop_frames\":" << practice.loopFrames
+      << ",\n\"resume_recovered\":" << core.recovered
       << ",\n\"practice_undo\":" << practice.canUndo(core)
       << ",\n\"watch_focus\":" << focusDrawn
+      << ",\n\"watch_outline\":" << focusOutline
+      << ",\n\"backdrop_reuses\":" << backdropHits
+      << ",\n\"backdrop_uploads\":" << backdropWrites
       << ",\n\"watch_zoom\":" << settings.watchZoom << ",\n\"watch_curve\":" << settings.watchCurve
       << ",\n\"watch_lens_strength\":" << (watchRound() ? watchLensStrength(static_cast<WatchCurve>(settings.watchCurve), watchZoomCurrent) : 0)
       << ",\n\"thermal_status\":" << thermalStatus
@@ -2780,7 +2842,11 @@ void App::scriptCommand(const std::string &cmd, const std::string &value) {
         int slot = std::stoi(value);
         if (slot >= 0 && slot <= 9)
             sessionAction("load", slot);
-    } else if (cmd == "practice")
+    } else if (cmd == "loadPrevious")
+        sessionAction("previous", std::stoi(value));
+    else if (cmd == "previousSaves")
+        previousSlots = std::stoi(value) != 0;
+    else if (cmd == "practice")
         sessionAction(value);
     else if (cmd == "quickSave")
         saveFirstFree();
@@ -2789,8 +2855,7 @@ void App::scriptCommand(const std::string &cmd, const std::string &value) {
     else if (cmd == "lookBack")
         swapLook();
     else if (cmd == "rewind") {
-        if (core.rewind())
-            practice.clean = false;
+        practice.rewind(core, true);
     } else if (cmd == "capture")
         capture(fs::u8path(value));
     else if (cmd == "background")
@@ -2801,6 +2866,8 @@ void App::scriptCommand(const std::string &cmd, const std::string &value) {
         settings.language = std::stoi(value);
     else if (cmd == "quality")
         settings.quality = std::stoi(value);
+    else if (cmd == "watchgauge")
+        zoomFeedbackUntil = SDL_GetTicks64() + 1100;
     else if (cmd == "watchzoom")
         settings.watchZoom = std::clamp(std::stoi(value), 0, 1000);
     else if (cmd == "crown") {

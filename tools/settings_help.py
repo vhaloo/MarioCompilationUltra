@@ -3,6 +3,8 @@ import argparse,json,re
 from pathlib import Path
 R=Path(__file__).resolve().parents[1]
 def topic(key):
+    if key in {'Loop this section', 'Stop looping', 'Undo load, retry or rewind'}:
+        return 'Repeat'
     if key in {'Try again','Stop timer','Move start point','Set a start point','End practice'}:
         return 'Practice'
     if key in {'Save in first free slot','Undo load or retry'}:
@@ -76,6 +78,7 @@ def main():
     data=json.loads((R/'assets/settings-help.json').read_text(encoding='utf8'));topics={t['id']:t for t in data['topics']}
     # Reuse the guide text for actions that already have full localized instructions.
     for name, prefix in [('Practice', 'Mark the start, play a section'),
+                         ('Repeat', 'Set a start point and play for at least'),
                          ('Gallery', 'Choose a slot by its picture')]:
         locales = R / 'assets/locales'
         catalogs = {lang['code']: json.loads((locales / (lang['code'] + '.json')).read_text(encoding='utf8'))
@@ -87,7 +90,7 @@ def main():
     for name in ['src/app.cpp','src/ui_features.cpp','src/mobile_ui.cpp','src/watch_ui.cpp','src/quest.cpp','src/session_ui.cpp']:
         s=(R/name).read_text(encoding='utf8')
         keys.update(re.findall(r'\b(?:choice|tick|slider|combo|check|settingTitle|button)\(\s*"([^"\n]+)"',s))
-    keys.update(['Pixel zoom','Display','Language','Automatic quality','Performance reserve',
+    keys.update(['Loop this section', 'Stop looping', 'Pixel zoom','Display','Language','Automatic quality','Performance reserve',
                  'React to device heat','questfoveation','Capture current scene',
                  'Reset all settings','Reset this section','Open advanced settings',
                  'Use simple settings','Play','Screen','Move start point','Set a start point',

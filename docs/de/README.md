@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.15.0
+# Mario Compilation Ultra 0.16.0
 
 Lokale SNES-Sammlung mit anpassbarer PC-Oberfläche und experimentellen Weltansichten. Snes9x emuliert die Module einschließlich Super FX. Eine vollständige Dekompilierung aller Spiele wird nicht behauptet.
 
-[Download und Start vom Desktop](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.15.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Download und Start vom Desktop](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.16.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Download und Start vom Desktop
 
@@ -89,15 +89,15 @@ Version 0.8 passt Umgebungsauflösung, Voxelraster, dekorative Aktualisierung un
 
 ## Android-Smartphones und -Tablets
 
-[Android-Smartphones und -Tablets](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Android-public.apk)
+[Android-Smartphones und -Tablets](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.16.0/MarioCompilationUltra-0.16.0-Android-public.apk)
 
 ## Uhransicht
 
-[Uhransicht](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Wear-public.apk) · [Illustrierte Einstellungen](SETTINGS.md)
+[Uhransicht](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.16.0/MarioCompilationUltra-0.16.0-Wear-public.apk) · [Illustrierte Einstellungen](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.16.0/MarioCompilationUltra-0.16.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## Steuerung
 
@@ -123,7 +123,7 @@ Drehe die Ansicht mit dem rechten Stick, Alt + Pfeiltasten oder durch Ziehen im 
 
 Pro Spiel gibt es neun manuelle Plätze, automatisches Fortsetzen, Batterie-SRAM und begrenztes Zurückspulen. Wähle 24, 96 oder 192 MiB. Die Zeitanzeige zeigt, wie weit du in dieser Szene zurückspulen kannst. F1–F9 laden; Shift+F1–F9 speichern. Modul-CRC, Engine-Version und Integrität werden geprüft. Andere Emulator-Saves bleiben getrennt.
 
-### Training · 0.15.0
+### Training · 0.16.0
 
 Startpunkt setzen, Abschnitt spielen und die Zeit immer am gleichen Ziel stoppen. Ein neuer Startpunkt löscht die Zeiten.
 
@@ -131,10 +131,17 @@ Der Startpunkt gilt für diese Partie. Zurückgespulte Versuche zählen nicht f�
 
 Bild und Datum helfen bei der Auswahl. Schnellspeichern überspringt belegte Plätze. Das letzte Laden oder Wiederholen lässt sich einmal rückgängig machen.
 
+Setze einen Startpunkt und spiele mindestens eine halbe Sekunde. Wähle am Ende der schwierigen Stelle „Abschnitt wiederholen“. Beende die Schleife, um weiterzuspielen. Du kannst den letzten Ladevorgang, Versuch oder Rücklauf rückgängig machen.
+
+Ältere Spielstände · Eine Sicherung je Platz. Beim Laden bleiben beide Versionen erhalten.
+
+R3 + LB · Startpunkt setzen / R3 + RB · Erneut versuchen
+
 - `Ctrl+P` · Startpunkt setzen
 - `Ctrl+R` · Erneut versuchen
 - `Ctrl+T` · Zeit stoppen
-- `Ctrl+Z` · Laden oder Neustart rückgängig
+- `Ctrl+L` · Abschnitt wiederholen
+- `Ctrl+Z` · Sprung rückgängig
 - `Ctrl+S` · Ersten freien Platz nutzen
 - `Ctrl+B` · Vorige Ansicht wechseln
 
@@ -185,7 +192,7 @@ Wähle das Modul erneut, wenn die Datei verschoben oder das Laufwerk getrennt wu
 
 ![Quest VR / AR](screenshots/6.png)
 
-## Pakete und Prüfung · 0.15.0
+## Pakete und Prüfung · 0.16.0
 
 Die Gesamtkarte zeigt das Gelände auch unter der bewegten Kamera. Auf dem Touchscreen kannst du den Daumen von Y zu B schieben, um gleichzeitig zu rennen und zu springen. Die Mac-Versionen sind experimentell. Spieltests auf einer echten Quest und einer Uhr stehen noch aus.
 

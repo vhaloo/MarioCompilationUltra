@@ -98,6 +98,8 @@ class App {
     std::array<double, 23> compositionKey{};
     bool volumeDrawn = false;
     std::array<int, 6> backdropKey{};
+    std::vector<uint32_t> backdropSource;
+    uint64_t backdropHits = 0, backdropWrites = 0;
     void resetMetrics();
     void invalidateGraphics(bool deviceReset);
     const char *tr(const char *en, const char * = nullptr) const {
@@ -152,6 +154,8 @@ class App {
     int thermalStatus = 0;
     uint64_t thermalAt = 0, watchZoomAt = 0;
     float watchZoomCurrent = 1, watchScrollPending = 0;
+    uint64_t zoomFeedbackUntil = 0;
+    void watchZoomFeedback();
     SDL_Texture *watchTarget = nullptr;
     int watchWidth = 0, watchHeight = 0;
     WatchLens watchMesh;
@@ -176,18 +180,20 @@ class App {
         char date[24]{};
     };
     std::array<SaveCard, 10> cards{};
+    bool previousSlots = false, previousCards = false;
     uint64_t cardsRevision = ~uint64_t(0);
     void clearSlotImages();
     void saveCards();
     void saveFirstFree();
+    void saveSlot(int slot);
     void readCard(int slot);
     void practiceUi();
     void practiceClock();
     void sessionAction(const std::string &action, int slot = -1);
-    void syncAfterRestore();
+    void syncAfterRestore(bool keepInput = false);
     void ensureNative();
     void atlasFocus(int w, int h);
-    bool focusDrawn = false;
+    bool focusDrawn = false, focusOutline = false;
     std::unique_ptr<Settings> previousPicture;
     VoxelView previousCamera;
     int previousStyle = 0, splitPosition = 50;
@@ -205,7 +211,7 @@ class App {
     bool persistOptions(const char *notice);
     MobileLayout touchLayout;
     MobileTouches touch;
-    uint16_t pendingTouchButtons = 0;
+    uint16_t pendingTouchButtons = 0, tapOnly = 0;
     float density = 1, fontDensity = 1;
     ImGuiStyle unscaledStyle;
     uint64_t mobileMetricsAt = 0;

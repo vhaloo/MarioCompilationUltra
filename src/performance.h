@@ -43,6 +43,10 @@ class TextureDamage {
     std::vector<SDL_Rect> update(int w, int h, const std::vector<uint32_t> &pixels);
 };
 
+// Pack just the changed rectangle for GLES. Rows in the result are contiguous.
+bool packRgba(const std::vector<uint32_t> &, int width, int height, SDL_Rect,
+              std::vector<uint32_t> &result);
+
 // A deadline cap supplements vsync on fast displays and when vsync is disabled.
 // It skips missed deadlines rather than accumulating a queue of late frames.
 class FrameDeadline {

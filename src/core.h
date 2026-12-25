@@ -37,7 +37,10 @@ class Core {
     std::unique_ptr<McuPresentation> restoreDisplay;
     bool captureRaw(size_t engineSize) const;
     bool decodeState(const std::vector<uint8_t> &, std::vector<uint8_t> &) const;
-    std::vector<uint8_t> readSlot(int) const;
+    std::vector<uint8_t> readSlot(int, bool previous = false) const;
+    std::vector<uint8_t> unpackSlot(std::vector<uint8_t>) const;
+    bool inspectState(const std::vector<uint8_t> &, std::vector<uint8_t> &) const;
+    void retainPrevious(int, const std::vector<uint8_t> &);
     bool restoreRaw(const std::vector<uint8_t> &, size_t engineSize, unsigned w, unsigned h,
                     bool hasPresentation, bool flushAudio);
     void appendHistory(unsigned w, unsigned h);
@@ -73,12 +76,12 @@ class Core {
     bool restore(const std::vector<uint8_t> &, bool flushAudio = true);
     // This revision is independent of the emulated frame counter, which rewinds.
     uint64_t saveRevision = 0;
-    bool resumed = false;
-    bool slotPreview(int, std::vector<uint32_t> &, unsigned &, unsigned &) const;
+    bool resumed = false, recovered = false;
+    bool slotPreview(int, std::vector<uint32_t> &, unsigned &, unsigned &, bool previous = false) const;
     bool save(int);
-    bool loadState(int);
+    bool loadState(int, bool previous = false);
     bool rewind();
-    fs::path statePath(int) const;
+    fs::path statePath(int, bool previous = false) const;
     size_t rewindCount() const { return history.size(); }
     size_t rewindBytes() const { return historyBytes + rewindHead.capacity(); }
     static std::vector<int16_t> reverseStereo(const std::vector<int16_t> &);

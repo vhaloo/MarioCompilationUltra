@@ -166,6 +166,23 @@ int main() {
                                 restored.begin() + y * 64 + r.x);
             check(restored == pixels, "Fragmented sparse uploads retain every changed pixel");
         }
+        std::vector<uint32_t> sparse(1024 * 480, 0xff123456), rgba;
+        damage.update(1024, 480, sparse);
+        for (int i = 0; i < 24; ++i)
+            sparse[1024 * (i < 12 ? 2 * i : 400 + 2 * i) + (i < 12 ? 4 : 995)] = 0xaabbccdd;
+        auto split = damage.update(1024, 480, sparse);
+        int sent = 0;
+        for (auto r : split) {
+            sent += r.w * r.h;
+            check(packRgba(sparse, 1024, 480, r, rgba) && rgba.size() == size_t(r.w * r.h) &&
+                  rgba.front() == 0xaaddccbb, "GLES subregion preserves alpha and swaps R/B");
+        }
+        check(split.size() <= 8 && sent < 5000, "Separated updates skip the space between clusters");
+        check(!packRgba(sparse, 1024, 480, {1000, 10, 30, 2}, rgba) &&
+              !packRgba(sparse, 1024, 480, {-1, 0, 1, 1}, rgba), "Invalid camera regions rejected");
+        check(packRgba(sparse, 1024, 480, {3, 0, 3, 3}, rgba) && rgba[1] == 0xaaddccbb &&
+              rgba[4] == 0xff563412 && rgba[7] == 0xaaddccbb,
+              "GLES subregion packs consecutive rows without padding");
         AdaptiveResolution quality;
         for (int i = 0; i < 360; ++i)
             quality.observe(3, 2, 1000. / 90, true, 35, 0);

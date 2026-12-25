@@ -161,8 +161,12 @@ bool Core::load(const fs::path &p, const std::string &id, bool resume) {
         if (!loadBytes(std::move(c), id))
             return false;
         readSram();
-        if (resume && settings.autoResume && fs::exists(statePath(0)))
-            resumed = loadState(0);
+        if (resume && settings.autoResume) {
+            if (fs::exists(statePath(0)))
+                resumed = loadState(0);
+            if (!resumed && fs::exists(statePath(0, true)))
+                recovered = resumed = loadState(0, true);
+        }
         return true;
     } catch (const std::exception &e) {
         status = e.what();
@@ -212,7 +216,7 @@ bool Core::loadBytes(Cartridge c, const std::string &id) {
         return false;
     }
     loaded = true;
-    resumed = false;
+    recovered = resumed = false;
     ++saveRevision;
     frame = 0;
     // Texture/scene caches use this version across cartridge changes too.
@@ -482,9 +486,44 @@ bool Core::restoreRaw(const std::vector<uint8_t> &raw, size_t engineSize, unsign
     lastRestoreImage = ++imageVersion;
     return true;
 }
-fs::path Core::statePath(int n) const {
+fs::path Core::statePath(int n, bool previous) const {
     return settings.dataDir / "states" /
-           (hex32(cart.checksum) + "_" + currentId + "_" + std::to_string(n) + ".mstate");
+           (hex32(cart.checksum) + "_" + currentId + "_" + std::to_string(n) +
+            (previous ? ".previous.mstate" : ".mstate"));
+}
+// Validate the display payload as well as both checksums, without touching the
+// running machine. A corrupt current file must never displace a usable backup.
+bool Core::inspectState(const std::vector<uint8_t> &blob, std::vector<uint8_t> &raw) const {
+    if (!decodeState(blob, raw))
+        return false;
+    if (blob[6] != '3' && blob[6] != '4')
+        return true;
+    auto display = std::make_unique<McuPresentation>();
+    uint64_t frameNumber = 0;
+    return readPresentation(raw.data() + raw.size() - PresentationBytes, PresentationBytes,
+                            *display, frameNumber);
+}
+void Core::retainPrevious(int n, const std::vector<uint8_t> &next) {
+    auto current = statePath(n);
+    if (!fs::exists(current))
+        return;
+    const auto stamp = fs::last_write_time(current);
+    if (fs::file_size(current) > 4 * 1024 * 1024)
+        return;
+    auto existing = readFile(current, 4 * 1024 * 1024);
+    if (existing == next)
+        return;
+    std::vector<uint8_t> raw;
+    try {
+        if (!inspectState(unpackSlot(existing), raw))
+            return;
+    } catch (const std::runtime_error &) {
+        return;
+    }
+    auto previous = statePath(n, true);
+    atomicWrite(previous, existing);
+    std::error_code ignored;
+    fs::last_write_time(previous, stamp, ignored);
 }
 bool Core::save(int n) {
     try {
@@ -504,6 +543,7 @@ bool Core::save(int n) {
         put(24, crc(b));
         put(28, 0x1bcc369e);
         out.insert(out.end(), b.begin(), b.end());
+        retainPrevious(n, out);
         atomicWrite(statePath(n), out);
         ++saveRevision;
         status = n ? "State saved" : "Automatic resume saved";
@@ -513,10 +553,12 @@ bool Core::save(int n) {
         return false;
     }
 }
-std::vector<uint8_t> Core::readSlot(int n) const {
+std::vector<uint8_t> Core::readSlot(int n, bool previous) const {
     if (!loaded || n < 0 || n > 9)
         throw std::runtime_error("Save slot is empty");
-    auto b = readFile(statePath(n), 4 * 1024 * 1024);
+    return unpackSlot(readFile(statePath(n, previous), 4 * 1024 * 1024));
+}
+std::vector<uint8_t> Core::unpackSlot(std::vector<uint8_t> b) const {
     if (b.size() < 32 || std::memcmp(b.data(), "MCU-SNES-STATE1", 15) ||
         u32(b, 16) != cart.checksum || u32(b, 20) != b.size() - 32 || u32(b, 28) != 0x1bcc369e)
         throw std::runtime_error("Save state belongs to a different cartridge or engine");
@@ -526,15 +568,16 @@ std::vector<uint8_t> Core::readSlot(int n) const {
         throw std::runtime_error("Save state integrity check failed");
     return b;
 }
-bool Core::slotPreview(int n, std::vector<uint32_t> &pixels, unsigned &w, unsigned &h) const {
+bool Core::slotPreview(int n, std::vector<uint32_t> &pixels, unsigned &w, unsigned &h,
+                       bool previous) const {
     // Never call retro_unserialize when browsing: even a temporary restore
     // would disturb the sound queue, rewind chain and cartridge SRAM.
     pixels.clear();
     w = h = 0;
     try {
-        auto b = readSlot(n);
+        auto b = readSlot(n, previous);
         std::vector<uint8_t> raw;
-        if (!decodeState(b, raw))
+        if (!inspectState(b, raw))
             return false;
         auto width = u32(b, 16), height = u32(b, 20);
         unsigned stride = std::max(1u, (std::max(width, height) + 127) / 128);
@@ -553,13 +596,13 @@ bool Core::slotPreview(int n, std::vector<uint32_t> &pixels, unsigned &w, unsign
         return false;
     }
 }
-bool Core::loadState(int n) {
+bool Core::loadState(int n, bool previous) {
     try {
-        if (!loaded || n < 0 || n > 9 || !fs::exists(statePath(n))) {
+        if (!loaded || n < 0 || n > 9 || !fs::exists(statePath(n, previous))) {
             status = "Save slot is empty";
             return false;
         }
-        auto blob = readSlot(n);
+        auto blob = readSlot(n, previous);
         if (!restore(blob))
             throw std::runtime_error("Save state integrity check failed");
         status = "State restored";

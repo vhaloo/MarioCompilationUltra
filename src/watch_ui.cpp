@@ -3,6 +3,7 @@
 #include <imgui_internal.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 namespace mcu {
 // Use the blank strip above a panoramic map for a flat live camera. Position
 // the pointer in lens coordinates, never in unprojected canvas coordinates.
@@ -13,14 +14,39 @@ void App::atlasFocus(int width, int height) {
         return;
     float top = (world.complete.y - cv.y) / cv.worldHeight;
     float center = (world.scene.cameraX + core.width * .5f - cv.x) / cv.worldWidth;
-    if (top <= 0 || top >= 1 || center < 0 || center > 1)
+    if (top >= 1 || center < 0 || center > 1)
         return;
     float side = float(std::min(width, height));
     float y = (height - side) * .5f + side * WatchFocusTop;
-    float bottom = std::min(watchMesh.project(.5f, top).y, watchMesh.project(.25f, top).y);
+    float bottom = top <= 0 ? 0.f : std::min(watchMesh.project(.5f, top).y, watchMesh.project(.25f, top).y);
     float h = std::min(side * WatchFocusHeight, bottom - y - side * .06f);
-    if (h < side * .18f)
+    if (h < side * .18f) {
+        // Tall maps have no safe strip for an inset. Trace the real camera in
+        // the same lens space as the terrain, including curved edges.
+        auto u = [&](float x) { return std::clamp(float((x - cv.x) / cv.worldWidth), 0.f, 1.f); };
+        auto v = [&](float y) { return std::clamp(float((y - cv.y) / cv.worldHeight), 0.f, 1.f); };
+        float left = u(world.scene.cameraX), right = u(world.scene.cameraX + float(core.width));
+        float upper = v(world.scene.cameraY), lower = v(world.scene.cameraY + float(core.height));
+        if (right <= left || lower <= upper)
+            return;
+        SDL_FPoint outline[33];
+        for (int i = 0; i < 8; ++i) {
+            float t = i / 8.f;
+            outline[i] = watchMesh.project(left + t * (right - left), upper);
+            outline[i + 8] = watchMesh.project(right, upper + t * (lower - upper));
+            outline[i + 16] = watchMesh.project(right - t * (right - left), lower);
+            outline[i + 24] = watchMesh.project(left, lower - t * (lower - upper));
+        }
+        outline[32] = outline[0];
+        SDL_FPoint shadow[33];
+        for (int i = 0; i <= 32; ++i)
+            shadow[i] = {outline[i].x + 1, outline[i].y + 1};
+        SDL_SetRenderDrawColor(renderer, 7, 23, 36, 255);
+        SDL_RenderDrawLinesF(renderer, shadow, 33);
+        SDL_SetRenderDrawColor(renderer, 145, 247, 209, 255);
+        focusOutline = SDL_RenderDrawLinesF(renderer, outline, 33) == 0;
         return;
+    }
     ensureNative();
     if (!nativeTex)
         return;
@@ -50,12 +76,41 @@ bool App::watchEvent(const SDL_Event &e) {
         } else
             watchScrollPending -= delta * 48 * density;
     } else {
+        zoomFeedbackUntil = SDL_GetTicks64() + 1100;
         settings.watchZoom = int(std::lround(1000 * crownZoom(settings.watchZoom * .001f, delta,
                                                               settings.watchCrownSensitivity,
                                                               settings.watchCrownReverse)));
         dirty = true;
     }
     return true;
+}
+// A brief bezel gauge leaves the live focus and all touch targets clear.
+// The mint part of the track marks the unwarped range of the selected lens.
+void App::watchZoomFeedback() {
+    auto now = SDL_GetTicks64();
+    if (now >= zoomFeedbackUntil)
+        return;
+    auto *draw = ImGui::GetForegroundDrawList();
+    auto size = ImGui::GetIO().DisplaySize;
+    const float side = std::min(size.x, size.y);
+    const float fade = std::min(1.f, float(zoomFeedbackUntil - now) / 220.f);
+    auto ink = [fade](int r, int g, int b, int a = 255) {
+        return IM_COL32(r, g, b, int(a * fade));
+    };
+    float x = size.x * .5f, y = size.y * .5f + side * .447f;
+    float half = side * .14f, radius = side * .024f;
+    draw->AddRectFilled({x - half, y - radius}, {x + half, y + radius},
+                        ink(6, 17, 28, 232), radius);
+    float left = x - half + radius, right = x + side * .013f;
+    auto pos = [&](float t) { return left + (right - left) * t; };
+    float start = watchRound() && settings.watchCurve ? WatchFlatStart : 0.f;
+    draw->AddLine({left, y}, {right, y}, ink(95, 137, 176), side * .009f);
+    draw->AddLine({pos(start), y}, {right, y}, ink(91, 243, 182), side * .009f);
+    draw->AddCircleFilled({pos(watchZoomCurrent), y}, side * .013f, ink(248, 248, 245));
+    char value[8];
+    std::snprintf(value, sizeof(value), "%d%%", (settings.watchZoom + 5) / 10);
+    draw->AddText(ImGui::GetFont(), side * .033f, {right + side * .024f, y - side * .017f},
+                  ink(240, 249, 255), value);
 }
 void App::watchMenu() {
     auto &io = ImGui::GetIO();

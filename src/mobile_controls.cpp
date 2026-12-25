@@ -102,10 +102,25 @@ int MobileTouches::takeAction() {
     pending = 0;
     return a;
 }
-uint16_t MobileTouches::buttons(const MobileLayout &layout, float deadzone) const {
+void MobileTouches::sampled() {
+    for (auto &entry : fingers)
+        entry.second.sampled = true;
+}
+uint16_t MobileTouches::releaseTap(int64_t id, const MobileLayout &layout, float deadzone) {
+    auto it = fingers.find(id);
+    if (it == fingers.end())
+        return 0;
+    uint16_t pulse = it->second.sampled ? 0 : buttons(layout, deadzone, id);
+    fingers.erase(it);
+    return pulse;
+}
+uint16_t MobileTouches::buttons(const MobileLayout &layout, float deadzone,
+                               std::optional<int64_t> only) const {
     uint16_t out = 0;
     deadzone = std::isfinite(deadzone) ? std::clamp(deadzone, .05f, .6f) : .22f;
     for (auto &entry : fingers) {
+        if (only && entry.first != *only)
+            continue;
         auto &f = entry.second;
         if (!std::isfinite(f.x) || !std::isfinite(f.y))
             continue;

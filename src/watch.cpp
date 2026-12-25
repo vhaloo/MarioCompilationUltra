@@ -61,7 +61,7 @@ float watchLensStrength(WatchCurve shape, float zoom) {
         return 0;
     // Smooth shoulders keep the straight inner range easy to find with either
     // a discrete bezel or a continuous crown.
-    float t = std::clamp((.85f - zoom) / .65f, 0.f, 1.f);
+    float t = std::clamp((WatchFlatStart - zoom) / .65f, 0.f, 1.f);
     return t * t * (3 - 2 * t) * (shape == WatchCurve::Gentle ? .62f : 1.f);
 }
 SDL_FPoint WatchLens::project(float u, float v) const {

@@ -51,7 +51,9 @@ def main():
     artifacts=[];archive=a.out/(name+'.zip');pack(folder,archive);artifacts.append(archive)
     if a.source:
         source=a.out/f'MarioCompilationUltra-{VERSION}-source.zip'
-        paths=subprocess.check_output(['git','-C',str(ROOT),'ls-files','-z'],text=True).split('\0')
+        paths=subprocess.check_output(['git','-C',str(ROOT),'ls-files','-z'],text=True,
+        stderr=subprocess.PIPE, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        env=dict(os.environ, GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never')).split('\0')
         with zipfile.ZipFile(source,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
             for n in filter(None,paths):z.write(ROOT/n,f'MarioCompilationUltra-{VERSION}-source/{n}')
         audit_archive(source);artifacts.append(source)

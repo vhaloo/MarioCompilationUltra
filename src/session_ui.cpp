@@ -16,16 +16,19 @@ static std::string duration(uint64_t ticks, double fps) {
     return result;
 }
 
-void App::syncAfterRestore() {
+void App::syncAfterRestore(bool keepInput) {
     world.reset();
     volumeScene.clear();
     lastCompose = ~uint64_t(0);
     bootstrap = false;
-    releaseInput = true;
-    touch.clear();
-    volumeFinger.reset();
-    pendingTouchButtons = 0;
-    core.buttons[0] = core.buttons[1] = 0;
+    rewinding = false;
+    if (!keepInput) {
+        releaseInput = true;
+        touch.clear();
+        volumeFinger.reset();
+        pendingTouchButtons = 0;
+        core.buttons[0] = core.buttons[1] = 0;
+    }
     dirty = true;
 }
 
@@ -36,12 +39,21 @@ void App::sessionAction(const std::string &action, int slot) {
         practice = {};
         return;
     }
-    if (action == "load") {
-        if (slot < 0 || slot > 9 || !practice.jump(core, slot)) {
+    if (action == "load" || action == "previous") {
+        if (slot < 0 || slot > 9 || !practice.jump(core, slot, action == "previous")) {
             notify(tr("Save operation failed."));
             return;
         }
         syncAfterRestore();
+        return;
+    }
+    if (action == "loop" && practice.loopFrames) {
+        practice.loopFrames = 0;
+        notify(tr("Loop off"));
+        return;
+    }
+    if (action == "loop" && practice.elapsed(core) < core.fps * .5) {
+        notify(tr("Play at least half a second from the start point."));
         return;
     }
     if (action == "finish") {
@@ -57,6 +69,7 @@ void App::sessionAction(const std::string &action, int slot) {
     if (action == "undo" && !practice.canUndo(core))
         return;
     bool ok = action == "mark" ? practice.mark(core)
+              : action == "loop" ? practice.startLoop(core)
               : action == "retry" ? practice.jump(core)
               : action == "undo" && practice.back(core);
     if (!ok) {
@@ -75,6 +88,8 @@ void App::practiceClock() {
     auto time = duration(practice.elapsed(core), core.fps);
     auto text = std::string(practice.clean ? "" : "* ") + (watchActive() ? "" :
         "#" + std::to_string(practice.attempts) + "   ") + time;
+    if (practice.loopFrames && !watchActive())
+        text += " / " + duration(practice.loopFrames, core.fps);
     float font = ImGui::GetFontSize();
     auto size = ImGui::CalcTextSize(text.c_str());
     auto screen = ImGui::GetIO().DisplaySize;
@@ -82,6 +97,12 @@ void App::practiceClock() {
     auto *d = ImGui::GetForegroundDrawList();
     d->AddRectFilled(at - ImVec2{font * .6f, font * .25f},
                      at + size + ImVec2{font * .6f, font * .25f}, IM_COL32(8, 21, 32, 220), font * .5f);
+    if (practice.loopFrames) {
+        float fraction = std::min(1.f, float(practice.elapsed(core)) / practice.loopFrames);
+        auto start = at + ImVec2{0, size.y + font * .10f};
+        d->AddLine(start, start + ImVec2{size.x, 0}, IM_COL32(64, 85, 96, 255), 2);
+        d->AddLine(start, start + ImVec2{size.x * fraction, 0}, IM_COL32(96, 239, 207, 255), 2);
+    }
     d->AddText(at, practice.clean ? IM_COL32(138, 255, 207, 255) : IM_COL32(255, 201, 114, 255),
                text.c_str());
 }
@@ -95,12 +116,29 @@ void App::practiceUi() {
     if (ImGui::CollapsingHeader(tr("Practice"))) {
         const bool marked = practice.marked(core);
         if (marked) {
-            ImGui::TextColored({.52f, .94f, .76f, 1}, "#%llu   %s",
-                               (unsigned long long)practice.attempts,
-                               duration(practice.elapsed(core), core.fps).c_str());
-            ImGui::TextWrapped("%s  %s   ·   %s  %s", tr("Last time"),
-                               duration(practice.last, core.fps).c_str(), tr("Best time"),
-                               duration(practice.best, core.fps).c_str());
+            auto now = duration(practice.running ? practice.elapsed(core) : practice.last, core.fps);
+            if (wide && ImGui::BeginTable("##times", 3, ImGuiTableFlags_SizingStretchSame)) {
+                const char *labels[] = {tr("Practice"), tr("Last time"), tr("Best time")};
+                const std::string values[] = {"#" + std::to_string(practice.attempts) + "    " + now,
+                                              duration(practice.last, core.fps),
+                                              duration(practice.best, core.fps)};
+                for (int i = 0; i < 3; ++i) {
+                    ImGui::TableNextColumn();
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg,
+                                           i == 0 ? IM_COL32(28, 63, 66, 220) : IM_COL32(33, 48, 66, 200));
+                    ImGui::TextDisabled("%s", labels[i]);
+                    ImGui::TextColored(i == 2 ? ImVec4{1, .84f, .51f, 1} : ImVec4{.63f, .98f, .85f, 1},
+                                       "%s", values[i].c_str());
+                }
+                ImGui::EndTable();
+            } else {
+                ImGui::TextColored({.52f, .94f, .76f, 1}, "#%llu   %s",
+                                   (unsigned long long)practice.attempts, now.c_str());
+                if (practice.last)
+                    ImGui::TextWrapped("%s  %s   ·   %s  %s", tr("Last time"),
+                                       duration(practice.last, core.fps).c_str(), tr("Best time"),
+                                       duration(practice.best, core.fps).c_str());
+            }
         }
         if (!watchActive() || marked)
             ImGui::TextWrapped("%s", tr("Points last until restart. Rewound runs do not count towards your best time."));
@@ -119,15 +157,37 @@ void App::practiceUi() {
         }
         if (button(marked ? "Move start point" : "Set a start point", nullptr, size))
             sessionAction("mark");
+        if (marked && practice.running) {
+            ImGui::BeginDisabled(!practice.loopFrames && practice.elapsed(core) < core.fps * .5);
+            if (button(practice.loopFrames ? "Stop looping" : "Loop this section", nullptr, {-1, 0}))
+                sessionAction("loop");
+            ImGui::EndDisabled();
+            if (practice.loopFrames)
+                ImGui::TextWrapped("%s   %s", tr("Loop this section"),
+                                   duration(practice.loopFrames, core.fps).c_str());
+        }
         if (marked && button("End practice", nullptr, {-1, 0}))
             sessionAction("clear");
-        if (!mobileActive() && wide)
+        if (settings.advancedOptions && !watchActive() && settings.quickControls)
+            ImGui::TextWrapped("R3 + LB   %s      R3 + RB   %s", tr("Set a start point"), tr("Try again"));
+        if (settings.advancedOptions && !mobileActive() && wide) {
             ImGui::TextWrapped("Ctrl+P  %s     Ctrl+R  %s     Ctrl+T  %s",
-                                tr("Set a start point"), tr("Try again"), tr("Stop timer"));
+                               tr("Set a start point"), tr("Try again"), tr("Stop timer"));
+            ImGui::TextWrapped("Ctrl+L  %s     Ctrl+Z  %s",
+                               tr("Loop this section"), tr("Undo load, retry or rewind"));
+        }
     }
-    if (practice.canUndo(core) && button("Undo load or retry", nullptr, {-1, 0}))
+    if (practice.canUndo(core) && button("Undo load, retry or rewind", nullptr, {-1, 0}))
         sessionAction("undo");
     ImGui::Separator();
+}
+
+void App::saveSlot(int slot) {
+    fileStatus.clear();
+    if (core.save(slot))
+        notify(std::string(tr("State saved")) + "   ·   " + tr("Slot") + " " + std::to_string(slot));
+    else
+        notify(tr("Save operation failed."));
 }
 
 void App::saveFirstFree() {
@@ -138,11 +198,7 @@ void App::saveFirstFree() {
         bool exists = fs::exists(core.statePath(i), ec);
         if (ec || exists)
             continue;
-        fileStatus.clear();
-        if (core.save(i))
-            notify(std::string(tr("State saved")) + "   ·   " + tr("Slot") + " " + std::to_string(i));
-        else
-            notify(tr("Save operation failed."));
+        saveSlot(i);
         return;
     }
     notify(tr("All slots are full."));
@@ -159,7 +215,7 @@ void App::readCard(int slot) {
     auto &card = cards[slot];
     card.scanned = true;
     std::error_code ec;
-    auto stamp = fs::last_write_time(core.statePath(slot), ec);
+    auto stamp = fs::last_write_time(core.statePath(slot, previousSlots), ec);
     if (!ec) {
         using namespace std::chrono;
         auto t = system_clock::to_time_t(system_clock::now() +
@@ -174,7 +230,7 @@ void App::readCard(int slot) {
     }
     std::vector<uint32_t> pixels;
     unsigned w = 0, h = 0;
-    card.invalid = !core.slotPreview(slot, pixels, w, h);
+    card.invalid = !core.slotPreview(slot, pixels, w, h, previousSlots);
     if (card.invalid || !w || !h)
         return;
     auto *image = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -188,11 +244,15 @@ void App::readCard(int slot) {
 }
 
 void App::saveCards() {
-    if (button("Save in first free slot", nullptr, {-1, 0}))
+    ImGui::Checkbox(tr("Previous saves"), &previousSlots);
+    if (previousSlots)
+        ImGui::TextWrapped("%s", tr("One backup per slot. Loading keeps both copies."));
+    if (!previousSlots && button("Save in first free slot", nullptr, {-1, 0}))
         saveFirstFree();
     // Invalidate between frames only. An ImGui draw command may still reference
     // a card after a save button in the same row has been clicked.
-    if (cardsRevision != core.saveRevision) {
+    if (cardsRevision != core.saveRevision || previousSlots != previousCards) {
+        previousCards = previousSlots;
         clearSlotImages();
         cardsRevision = core.saveRevision;
         fileStatus.clear();
@@ -204,11 +264,14 @@ void App::saveCards() {
                             ImGuiTableFlags_PadOuterX | ImGuiTableFlags_RowBg |
                             ImGuiTableFlags_BordersInnerV))
         return;
-    bool decoded = false;
-    for (int i = 1; i <= 9; ++i) {
+    bool decoded = false, any = false;
+    for (int i = previousSlots ? 0 : 1; i <= 9; ++i) {
+        bool occupied = fileAvailable(core.statePath(i, previousSlots));
+        if (previousSlots && !occupied)
+            continue;
         ImGui::TableNextColumn();
+        any = true;
         ImGui::PushID(i);
-        bool occupied = fileAvailable(core.statePath(i));
         auto &card = cards[i];
         float width = ImGui::GetContentRegionAvail().x;
         float h = std::min(width * .60f, font * 6.f);
@@ -218,7 +281,10 @@ void App::saveCards() {
             decoded = dirty = true;
         }
         ImGui::Spacing();
-        ImGui::TextColored(occupied ? ImVec4{.55f, .94f, .79f, 1} : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled),
+        if (!i)
+            ImGui::TextWrapped("%s", tr("Automatic resume"));
+        else
+            ImGui::TextColored(occupied ? ImVec4{.55f, .94f, .79f, 1} : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled),
                            "%s %d", tr("Slot"), i);
         if (occupied && *card.date && ImGui::CalcTextSize(card.date).x +
             ImGui::GetItemRectSize().x + ImGui::GetStyle().ItemSpacing.x < width) {
@@ -241,21 +307,23 @@ void App::saveCards() {
             ImGui::TextDisabled("%s", tr("Empty"));
         float required = std::max(ImGui::CalcTextSize(tr("Load")).x, ImGui::CalcTextSize(tr("Save")).x) +
                          ImGui::GetStyle().FramePadding.x * 2;
-        bool pair = occupied && width >= required * 2 + ImGui::GetStyle().ItemSpacing.x;
+        bool pair = !previousSlots && occupied && width >= required * 2 + ImGui::GetStyle().ItemSpacing.x;
         float half = pair ? (width - ImGui::GetStyle().ItemSpacing.x) / (2 * uiUnit()) : -1;
         if (occupied) {
             ImGui::BeginDisabled(card.invalid || !card.scanned);
             if (button("Load", nullptr, {half, 0}))
-                request(2, i);
+                request(previousSlots ? 9 : 2, i);
             ImGui::EndDisabled();
             if (pair)
                 ImGui::SameLine();
         }
-        if (button("Save", nullptr, {half, 0}))
+        if (!previousSlots && button("Save", nullptr, {half, 0}))
             request(1, i);
         ImGui::Spacing();
         ImGui::PopID();
     }
     ImGui::EndTable();
+    if (!any)
+        ImGui::TextDisabled("%s", tr("Empty"));
 }
 } // namespace mcu

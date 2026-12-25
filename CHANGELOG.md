@@ -1,5 +1,14 @@
 # Releases
 
+## 0.16.0
+
+- Loop a difficult section from the practice marker. Ctrl+L starts or stops repeats. Ctrl+Z now also undoes a continuous rewind. R3 with LB marks a start, and R3 with RB retries when quick controls are on.
+- Keep one previous valid save per slot. The gallery shows a dated, read-only copy. If automatic resume fails, the collection tries the previous checkpoint. Selecting a fresh start still skips both.
+- Keep a short tap for exactly one game tick even when rendering and simulation run at different rates. A released finger can no longer prolong another button.
+- Read the crown zoom percentage and the flat portion of the lens on Wear OS. At full map zoom, tall rooms get a camera outline when there is no room for the live inset.
+- Reuse identical ambient backgrounds. Separate distant texture changes and send changed camera regions to the experimental Meta Quest 3 renderer.
+- Read the [French notes](docs/fr/NOUVEAUTES-0.16.0.md) or the [validation report](docs/TEST_REPORT.md).
+
 ## 0.15.0
 
 - Windows adaptive mode gives active play a temporary above-normal priority when the process started at normal priority. It releases that request on pause, loss of focus and exit. Custom process priorities are preserved.

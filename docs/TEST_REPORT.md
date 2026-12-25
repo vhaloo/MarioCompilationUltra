@@ -1,5 +1,11 @@
 # Validation report
 
+## 0.16.0
+
+The Windows test suite uses an original fixture and a virtual controller. The new cases cover one-step undo for a held rewind, exact loop boundaries, recovery from an unreadable automatic save, a failed replacement followed by a safe recovery, simultaneous finger releases, polling between ticks, and the order in which controller buttons are released. Synthetic tests also check the bounds, channel order and row packing of camera texture regions.
+
+Six private in-game positions were replayed locally. Per game the renderer checked 311 readbacks per pass and compared native frames and presentation state across twelve rewound and replayed frames. Room probes are geometry checks. These tests do not establish a full playthrough of all routes or a sustained frame rate on a physical watch or headset. Mac gameplay and Quest rendering remain experimental.
+
 ## 0.15.0
 
 The Windows pre-release checks used isolated save directories and a virtual controller. The Windows test suite includes 116 controller and interface checks. Additional coverage includes a corrupt thumbnail, an invalid slot number, a full set of saves, a failed load followed by undo, recovery of an interrupted attempt, reversible picture settings and XR presets. The watch geometry suite checks all 14 touch targets at seven screen sizes, three scales and both handedness settings.

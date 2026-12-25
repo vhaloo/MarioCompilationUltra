@@ -7,6 +7,7 @@ constexpr int RotaryEvent = 0x4d43555a;
 float crownZoom(float current, float delta, int sensitivity, bool reversed);
 float smoothWatchZoom(float current, float target, double seconds);
 enum class WatchCurve { Flat, Gentle, Edge, Fisheye };
+constexpr float WatchFlatStart = .85f;
 float watchLensStrength(WatchCurve curve, float zoom);
 MobileLayout watchLayout(int width, int height, float density, bool leftHanded, bool controls,
                          int scale = 100);

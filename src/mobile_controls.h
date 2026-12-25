@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 
 namespace mcu {
 struct MobileRect {
@@ -39,6 +40,7 @@ class MobileTouches {
     struct Finger {
         int action;
         float x, y;
+        bool sampled = false;
     };
     std::map<int64_t, Finger> fingers;
     int pending = 0;
@@ -47,8 +49,11 @@ class MobileTouches {
     bool down(int64_t, float, float, const MobileLayout &);
     void move(int64_t, float, float);
     void up(int64_t);
+    uint16_t releaseTap(int64_t id, const MobileLayout &, float deadzone);
+    void sampled();
     void clear();
-    uint16_t buttons(const MobileLayout &, float deadzone = .22f) const;
+    uint16_t buttons(const MobileLayout &, float deadzone = .22f,
+                     std::optional<int64_t> only = {}) const;
     bool held(int action) const;
     int takeAction();
     size_t count() const { return fingers.size(); }

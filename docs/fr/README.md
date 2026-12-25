@@ -3,11 +3,11 @@
 
 [English](../en/README.md) · [Français](../fr/README.md) · [Español](../es/README.md) · [日本語](../ja/README.md) · [Deutsch](../de/README.md) · [Italiano](../it/README.md) · [Português](../pt/README.md) · [Русский](../ru/README.md) · [简体中文](../zh/README.md) · [한국어](../ko/README.md)
 
-# Mario Compilation Ultra 0.15.0
+# Mario Compilation Ultra 0.16.0
 
 Une collection SNES locale avec une interface PC adaptable et des vues de monde expérimentales. Snes9x assure la simulation des cartouches, y compris le Super FX. Le projet ne revendique pas une décompilation de tous les jeux.
 
-[Téléchargement et lancement sur le bureau](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.15.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
+[Téléchargement et lancement sur le bureau](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.16.0) · [HTML](guide.html) · [GitHub](https://github.com/vhaloo/MarioCompilationUltra)
 
 ## Téléchargement et lancement sur le bureau
 
@@ -89,15 +89,15 @@ La version 0.8 adapte la résolution des décors, la grille de voxels, la cadenc
 
 ## Téléphones et tablettes Android
 
-[Téléphones et tablettes Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Android-public.apk)
+[Téléphones et tablettes Android](MOBILE.md) · [HTML](mobile.html) · [Android APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.16.0/MarioCompilationUltra-0.16.0-Android-public.apk)
 
 ## Vue montre
 
-[Vue montre](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Wear-public.apk) · [Réglages illustrés](SETTINGS.md)
+[Vue montre](WATCH.md) · [Wear OS APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.16.0/MarioCompilationUltra-0.16.0-Wear-public.apk) · [Réglages illustrés](SETTINGS.md)
 
 ## Quest VR / AR
 
-[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.15.0/MarioCompilationUltra-0.15.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
+[Quest ARM64 APK](https://github.com/vhaloo/MarioCompilationUltra/releases/download/v0.16.0/MarioCompilationUltra-0.16.0-Quest-public.apk) · [Quest VR / AR](XR.md) · [HTML](xr.html) · [Parity](../PARITY.md)
 
 ## Commandes
 
@@ -123,7 +123,7 @@ Fais un tour complet avec le stick droit, Alt + flèches ou un glissement sur le
 
 Chaque jeu a neuf emplacements manuels, une reprise automatique, la SRAM et un retour arrière limité. Choisis 24, 96 ou 192 Mio. Le compteur indique la durée de retour arrière disponible dans la scène. F1–F9 chargent ; Maj+F1–F9 enregistrent. Les états sont vérifiés par CRC de cartouche, version du moteur et intégrité. Les sauvegardes de tes autres émulateurs restent séparées.
 
-### Entraînement · 0.15.0
+### Entraînement · 0.16.0
 
 Marque le départ, joue le passage et arrête le chrono au même repère à chaque essai. Déplacer le départ efface les temps.
 
@@ -131,10 +131,17 @@ Le départ reste en mémoire pour cette partie. Un essai rembobiné ne compte pa
 
 Repère ta sauvegarde grâce à l’image et à la date. La sauvegarde rapide saute les cases occupées. En partie, tu peux annuler une fois le dernier chargement ou le dernier essai.
 
+Place un départ et joue au moins une demi-seconde. Choisis Jouer en boucle à la fin du passage difficile. Arrête la boucle pour continuer. Annuler le dernier retour te ramène juste avant le dernier chargement, nouvel essai ou rembobinage.
+
+Copies précédentes · Une copie par emplacement. Charger conserve les deux versions.
+
+R3 + LB · Poser un départ / R3 + RB · Réessayer
+
 - `Ctrl+P` · Poser un départ
 - `Ctrl+R` · Réessayer
 - `Ctrl+T` · Arrêter le chrono
-- `Ctrl+Z` · Annuler le chargement ou l’essai
+- `Ctrl+L` · Jouer en boucle
+- `Ctrl+Z` · Annuler le dernier retour
 - `Ctrl+S` · Sauvegarder dans la première case libre
 - `Ctrl+B` · Revenir à l’autre apparence
 
@@ -185,7 +192,7 @@ Choisis à nouveau la cartouche si son fichier a été déplacé ou si le disque
 
 ![Quest VR / AR](screenshots/6.png)
 
-## Paquets et validation · 0.15.0
+## Paquets et validation · 0.16.0
 
 La carte entière garde le terrain visible sous la caméra en mouvement. Sur écran tactile, fais glisser le pouce de Y vers B pour courir et sauter ensemble. Les versions Mac sont expérimentales. Le jeu en casque Quest et sur montre physique reste à vérifier.
 

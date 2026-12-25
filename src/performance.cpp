@@ -129,23 +129,68 @@ std::vector<SDL_Rect> TextureDamage::update(int w, int h, const std::vector<uint
             }
             rectangles.push_back({left, y, right - left, 1});
         }
-        // Driver calls cost more than copying a modest bounding rectangle,
-        // especially on mobile GLES and D3D streaming textures.
+        // Many small changes (e.g. a timer and a moving object) used to
+        // upload the entire space between them. Split at most seven times.
+        // Each split must repay its extra driver call in omitted pixels.
         if (rectangles.size() > 8) {
-            int x = w, y = h, right = 0, bottom = 0;
-            for (auto r : rectangles) {
-                x = std::min(x, r.x);
-                y = std::min(y, r.y);
-                right = std::max(right, r.x + r.w);
-                bottom = std::max(bottom, r.y + r.h);
+            auto joined = [](SDL_Rect a, SDL_Rect b) {
+                int x = std::min(a.x, b.x), y = std::min(a.y, b.y);
+                return SDL_Rect{x, y, std::max(a.x + a.w, b.x + b.w) - x,
+                                std::max(a.y + a.h, b.y + b.h) - y};
+            };
+            auto area = [](SDL_Rect r) { return int64_t(r.w) * r.h; };
+            const auto count = rectangles.size();
+            // Eight horizontal bands need constant auxiliary storage and
+            // linear time, even for a tall, fragmented map on a watch.
+            std::array<SDL_Rect, 8> bands{};
+            auto full = rectangles.front();
+            for (size_t i = 0; i < count; ++i) {
+                auto r = rectangles[i];
+                full = joined(full, r);
+                auto &band = bands[i * bands.size() / count];
+                band = band.w ? joined(band, r) : r;
             }
-            rectangles.assign(1, {x, y, right - x, bottom - y});
+            rectangles.clear();
+            constexpr int callCost = 1024;
+            for (auto band : bands) {
+                if (!rectangles.empty()) {
+                    auto &last = rectangles.back();
+                    auto both = joined(last, band);
+                    if (area(both) <= area(last) + area(band) + callCost) {
+                        last = both;
+                        continue;
+                    }
+                }
+                rectangles.push_back(band);
+            }
+            int64_t cost = int64_t(rectangles.size() - 1) * callCost;
+            for (auto r : rectangles)
+                cost += area(r);
+            if (cost >= area(full))
+                rectangles.assign(1, full);
         }
     }
     width = w;
     height = h;
     return rectangles;
 }
+bool packRgba(const std::vector<uint32_t> &pixels, int width, int height, SDL_Rect r,
+              std::vector<uint32_t> &out) {
+    if (width < 1 || height < 1 || pixels.size() != size_t(width) * height ||
+        r.x < 0 || r.y < 0 || r.w < 1 || r.h < 1 || r.x > width - r.w || r.y > height - r.h)
+        return false;
+    out.resize(size_t(r.w) * r.h);
+    for (int y = 0; y < r.h; ++y) {
+        const auto *src = pixels.data() + size_t(r.y + y) * width + r.x;
+        auto *dst = out.data() + size_t(y) * r.w;
+        for (int x = 0; x < r.w; ++x) {
+            uint32_t p = src[x];
+            dst[x] = (p & 0xff00ff00) | ((p >> 16) & 255) | ((p & 255) << 16);
+        }
+    }
+    return true;
+}
+
 double FrameDeadline::remaining(double now, double hz) {
     if (!std::isfinite(now) || !std::isfinite(hz) || hz < 1 || hz > 1000)
         return 0;

@@ -1,4 +1,5 @@
 """Audit the public source/release boundary. No commercial game fixtures are needed."""
+import os
 from pathlib import Path
 import argparse, json, subprocess, zipfile, tarfile, hashlib
 
@@ -30,7 +31,9 @@ def check_bytes(name,b):
             if len(b)>p+21 and b[p:p+21].rstrip(b' ') in {b'ALL_STARS + WORLD',b'SUPER MARIO ALL_STARS',b'SUPER MARIOWORLD',b"YOSHI'S ISLAND"}:
                 raise ValueError(f'Commercial cartridge header found: {name}')
 def audit_tree(root):
-    tracked=subprocess.check_output(['git','-C',str(root),'ls-files','-z'],text=True).split('\0')
+    tracked=subprocess.check_output(['git','-C',str(root),'ls-files','-z'],text=True,
+        stderr=subprocess.PIPE, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        env=dict(os.environ, GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never')).split('\0')
     files=[]
     for n in filter(None,tracked):
         check_name(n);p=root/n;b=p.read_bytes();check_bytes(n,b);files.append(n)

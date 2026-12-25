@@ -25,10 +25,14 @@ int run(const std::vector<std::string> &args, fs::path &restart,
                 throw std::runtime_error("Missing value for " + a);
             return args[i];
         };
+        if (a == "--version") {
+            std::cout << "Mario Compilation Ultra " << MCU_VERSION << '\n';
+            return 0;
+        }
         if (a == "--help") {
             std::cout
                 << "Mario Compilation Ultra " << MCU_VERSION
-                << "\n--import FILE_OR_FOLDER --game "
+                << "\n--version --import FILE_OR_FOLDER --game "
                    "smb1|smb2|smb3|world|yoshi|lostlevels\n--data-dir FOLDER --size WIDTHxHEIGHT "
                    "--headless --software --frames COUNT\n--script FILE --capture BMP --report "
                    "JSON --dump RAMFILE --menu --no-resume --benchmark --realtime\n"

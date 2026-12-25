@@ -337,6 +337,30 @@ int main() {
             press(SDL_CONTROLLER_BUTTON_Y);
             check(a.settings.cameraMode == 1 && !a.settings.freeze,
                   "Quick chord follows the player");
+            SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_A, 1);
+            step();
+            SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 0);
+            step();
+            check(!(a.core.buttons[0] & 1), "Releasing R3 first cannot cause a jump");
+            SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_A, 0);
+            step();
+            SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 1);
+            a.settings.rewindButton = 2;
+            auto markedFrame = a.core.frame;
+            press(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+            check(a.core.frame > markedFrame, "R3 and LB set a point without also rewinding");
+            for (int i = 0; i < 4; ++i)
+                step();
+            SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 1);
+            step();
+            check(a.core.frame == markedFrame + 1 && !a.core.buttons[0],
+                  "R3 and RB retry on the first tick without leaking a shoulder");
+            step();
+            check(a.core.frame == markedFrame + 2, "Holding retry does not continually restart");
+            SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 0);
+            step();
+            a.scriptCommand("practice", "clear");
+            a.settings.rewindButton = 0;
             SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_RIGHTSTICK, 0);
             step();
             SDL_JoystickSetVirtualButton(joy, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 1);
@@ -433,6 +457,51 @@ int main() {
                 a.menu = false;
                 a.scriptCommand("tab", "0");
                 check(a.core.frame == tick + 2, "Drawing a mixed save gallery leaves the game paused");
+                auto before = a.core.frame;
+                check(a.core.save(2) && readFile(a.core.statePath(2, true)) == initial,
+                      "An overwrite keeps the previous complete file");
+                auto prior = a.core.statePath(2, true);
+                auto active = a.core.statePath(2);
+                atomicWrite(active, damaged);
+                check(a.core.save(2) && readFile(prior) == initial,
+                      "A broken current slot cannot replace a good backup");
+                check(!a.core.loadState(-1, true) && !a.core.loadState(10, true),
+                      "Recovery uses bounded slots");
+                a.scriptCommand("loadPrevious", "2");
+                check(a.core.frame == tick && a.core.native == video, "Previous save is playable");
+                a.scriptCommand("practice", "undo");
+                check(a.core.frame == before && readFile(prior) == initial, "Undo recovery is non-destructive");
+                a.scriptCommand("tab", "3");
+                a.scriptCommand("previousSaves", "1");
+                a.menu = true;
+                for (int i = 0; i < 3; ++i)
+                    a.render();
+                a.menu = false;
+                a.scriptCommand("tab", "0");
+                a.scriptCommand("previousSaves", "0");
+                Practice repeat;
+                check(repeat.mark(a.core) && !repeat.startLoop(a.core), "No zero-length loop");
+                for (int n = 0; n < 36; ++n)
+                    a.core.tick();
+                auto endpoint = a.core.native;
+                check(repeat.startLoop(a.core) && repeat.loopFrames == 36 && a.core.frame == before,
+                      "Loop restarts at the exact marker");
+                for (int n = 0; n < 36; ++n) {
+                    if (repeat.repeatIfDue(a.core))
+                        throw std::runtime_error("Loop ended early");
+                    a.core.tick();
+                }
+                check(repeat.repeatIfDue(a.core) && repeat.attempts == 3 && !repeat.best &&
+                          a.core.frame == before, "Automatic laps do not score personal bests");
+                check(repeat.back(a.core) && a.core.frame == before + 36 &&
+                          a.core.native == endpoint && !repeat.loopFrames, "Undo returns to the chosen end");
+                for (int n = 0; n < 5; ++n)
+                    a.core.tick();
+                auto end = a.core.frame;
+                check(repeat.rewind(a.core, true) && repeat.rewind(a.core, false) && !repeat.clean &&
+                          a.core.frame == end - 2, "Rewind one gesture with a single undo point");
+                check(repeat.back(a.core) && a.core.frame == end && !repeat.canUndo(a.core),
+                      "Undo restores the beginning of a rewind, once");
             }
             for (int i = 0; i < 12; i++)
                 step();
@@ -485,6 +554,24 @@ int main() {
                   "A cartridge in the default local folder imports without manual configuration");
             check(restored.importFolder() == fresh,
                   "File picker opens the exact local cartridge folder");
+            restored.settings.autoResume = true;
+            check(restored.play("world", false), "Load a cartridge for automatic recovery");
+            for (int i = 0; i < 20; ++i)
+                restored.core.tick();
+            auto point = restored.core.frame;
+            auto image = restored.core.native;
+            check(restored.core.save(0), "Write an initial resume file");
+            restored.core.tick();
+            restored.core.unload();
+            auto path = restored.core.statePath(0);
+            atomicWrite(path, {0, 1, 2});
+            check(restored.play("world", true) && restored.core.recovered && restored.core.resumed &&
+                      restored.core.frame == point && restored.core.native == image,
+                  "Damaged automatic resume falls back to the last valid checkpoint");
+            restored.settings.autoResume = false;
+            restored.core.unload();
+            check(restored.play("world", false) && !restored.core.recovered && !restored.core.resumed,
+                  "An explicit fresh boot skips both generations");
         }
         Settings persisted;
         persisted.dataDir = data;
@@ -563,11 +650,23 @@ int main() {
             check(!mobile.menu, "A new Back press resumes the game");
             finger(7, 0, SDL_FINGERDOWN);
             finger(7, 0, SDL_FINGERUP);
+            mobile.events();
+            mobile.input();
+            mobile.input();
             step();
             check((mobile.core.buttons[0] & 1) != 0,
                   "A quick down/up in one event batch reaches one native tick");
             step();
             check(!mobile.core.buttons[0], "A quick tap releases on the following tick");
+            finger(11, 1, SDL_FINGERDOWN);
+            step();
+            finger(12, 0, SDL_FINGERDOWN);
+            finger(12, 0, SDL_FINGERUP);
+            finger(11, 1, SDL_FINGERUP);
+            step();
+            check((mobile.core.buttons[0] & 3) == 1, "A released run does not stick to another finger's tap");
+            mobile.tick();
+            check(!mobile.core.buttons[0], "Catch-up ticks do not duplicate a tap");
             finger(5, 0, SDL_FINGERDOWN);
             step();
             SDL_Event background{};

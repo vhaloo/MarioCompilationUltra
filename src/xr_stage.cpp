@@ -1,6 +1,7 @@
 #include "xr_stage.h"
 #include "xr_gl_state.h"
 #ifdef MCU_QUEST
+#include "performance.h"
 #include <jni.h>
 #include <EGL/egl.h>
 #include <GLES3/gl32.h>
@@ -452,6 +453,7 @@ struct XrStageRenderer::Impl {
     std::array<XrViewConfigurationView, 2> eyeSizes{};
     int64_t eyeFormat = GL_RGBA8;
     std::vector<uint32_t> rgbaScratch;
+    TextureDamage cameraDamage;
     bool backdropAllocated = false;
     uint64_t remoteHash = 0, insetHash = 0;
     Mesh remoteMesh, insetFurniture, insetScreen, cube;
@@ -682,24 +684,35 @@ struct XrStageRenderer::Impl {
             glGenTextures(1, &nativeTexture);
         glBindTexture(GL_TEXTURE_2D, nativeTexture);
         if (nativeW != c.nativeWidth || nativeH != c.nativeHeight || nativeVersion != c.version) {
-            // Core uses 0xAARRGGBB. Convert to portable RGBA bytes explicitly.
-            rgbaScratch.resize(c.native->size());
-            auto &rgba = rgbaScratch;
-            for (size_t i = 0; i < rgba.size(); ++i) {
-                uint32_t p = (*c.native)[i];
-                rgba[i] = (p & 0xff00ff00) | ((p >> 16) & 255) | ((p & 255) << 16);
+            const bool resize = nativeW != c.nativeWidth || nativeH != c.nativeHeight;
+            if (resize)
+                cameraDamage.clear();
+            auto changes = cameraDamage.update(c.nativeWidth, c.nativeHeight, *c.native);
+            if (!changes.empty()) {
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+                for (auto r : changes) {
+                    if (!packRgba(*c.native, c.nativeWidth, c.nativeHeight, r, rgbaScratch)) {
+                        cameraDamage.clear();
+                        return demoTexture;
+                    }
+                    if (resize) {
+                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, r.w, r.h, 0, GL_RGBA,
+                                     GL_UNSIGNED_BYTE, rgbaScratch.data());
+                        textureParameters();
+                    } else {
+                        glTexSubImage2D(GL_TEXTURE_2D, 0, r.x, r.y, r.w, r.h, GL_RGBA,
+                                        GL_UNSIGNED_BYTE, rgbaScratch.data());
+                    }
+                }
+                if (glGetError() != GL_NO_ERROR) {
+                    cameraDamage.clear();
+                    nativeW = nativeH = 0;
+                    return demoTexture;
+                }
             }
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-            if (nativeW != c.nativeWidth || nativeH != c.nativeHeight)
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, c.nativeWidth, c.nativeHeight, 0, GL_RGBA,
-                             GL_UNSIGNED_BYTE, rgba.data());
-            else
-                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, c.nativeWidth, c.nativeHeight, GL_RGBA,
-                                GL_UNSIGNED_BYTE, rgba.data());
             nativeW = c.nativeWidth;
             nativeH = c.nativeHeight;
             nativeVersion = c.version;
-            textureParameters();
         }
         return nativeTexture;
     }
