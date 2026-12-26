@@ -6,6 +6,18 @@ The Windows test suite uses an original fixture and a virtual controller. The ne
 
 Six private in-game positions were replayed locally. Per game the renderer checked 311 readbacks per pass and compared native frames and presentation state across twelve rewound and replayed frames. Room probes are geometry checks. These tests do not establish a full playthrough of all routes or a sustained frame rate on a physical watch or headset. Mac gameplay and Quest rendering remain experimental.
 
+### Measurements from the release candidate
+
+| Check | Observations | Limit |
+| --- | --- | --- |
+| Display and layout | 180 combinations across six games. Five views, flat, relief and voxels, including 4K, ultra-wide and simulated handheld sizes. | Short scripted samples on the Windows software renderer. |
+| Texture transfers | In 18 paired 96-frame runs against 0.15.0, uploads fell from 99,294,300 to 77,511,396 bytes in total. All 18 final RGB frames matched. | These are transfer counts. Frame time varies by device. |
+| Room probes | 820 entries across the two classic games, World and Yoshi. 11,946 render checks succeeded and 354 volume requests used fallback paths. All 820 preserved native pixels and state. | Volume was unavailable for some modes in 24 World and 13 Yoshi entries. Some entries are transitions or non-playable slots. |
+| Additional geometry | 115 definitions for the second game and 210 rooms for the third. | This checks scene data, without playing every route. |
+| Windows installation | All six games entered play, saved and reloaded from the desktop shortcut and a relocated portable ZIP. | Isolated profiles with scripted input. |
+
+The [0.16.0 downloads](https://github.com/vhaloo/MarioCompilationUltra/releases/tag/v0.16.0) include separate Intel and Apple silicon builds. The original Apple silicon job could not acquire a runner. The [native ARM64 build](https://github.com/vhaloo/MarioCompilationUltra/actions/runs/51878771288) used the same release revision on macOS 26. Public archives exclude cartridges, private captures and test states.
+
 ## 0.15.0
 
 The Windows pre-release checks used isolated save directories and a virtual controller. The Windows test suite includes 116 controller and interface checks. Additional coverage includes a corrupt thumbnail, an invalid slot number, a full set of saves, a failed load followed by undo, recovery of an interrupted attempt, reversible picture settings and XR presets. The watch geometry suite checks all 14 touch targets at seven screen sizes, three scales and both handedness settings.
